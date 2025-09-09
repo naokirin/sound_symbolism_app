@@ -1,6 +1,6 @@
 <script lang="ts">
   export let value: string = '';
-  export let placeholder: string = 'ひらがなを入力してください';
+  export let placeholder: string = 'テキストを入力してください';
   export let debounceMs: number = 300;
   export let maxLength: number = 50;
   export let onInput: (value: string) => void = () => {};
@@ -10,9 +10,9 @@
   let inputElement: HTMLInputElement;
   let lastAnalyzedValue: string = '';
 
-  // ひらがな・カタカナ・長音記号・促音のみを許可するフィルタ
+  // 文字数制限のみ適用（文字種制限なし）
   function filterJapaneseText(text: string): string {
-    return text.replace(/[^ぁ-んァ-ヴーっ]/g, '').substring(0, maxLength);
+    return text.substring(0, maxLength);
   }
 
   // 入力ハンドラ - シンプルなアプローチ
@@ -77,7 +77,8 @@
   }
 
   // バリデーション
-  $: isValid = value.length > 0 && /[ぁ-んァ-ヴーっ]/.test(value);
+  $: isValid = value.length > 0;
+  $: hasNonJapanese = value.length > 0 && !/^[ぁ-んァ-ヴーゃゅょっ\s]*$/.test(value);
   $: charCount = value.length;
   $: remainingChars = maxLength - charCount;
 
@@ -133,9 +134,9 @@
       {charCount} / {maxLength}
     </div>
     
-    {#if !isValid && value.length > 0}
+    {#if hasNonJapanese}
       <div class="validation-message">
-        ひらがなまたはカタカナを入力してください
+        ひらがな、カタカナ以外が入力されています
       </div>
     {/if}
   </div>
@@ -159,8 +160,7 @@
     <details>
       <summary>入力について</summary>
       <ul>
-        <li>ひらがな・カタカナのみ入力可能です</li>
-        <li>長音記号（ー）と促音（っ）も使用できます</li>
+        <li>すべての文字が入力可能です</li>
         <li>最大{maxLength}文字まで入力できます</li>
         <li>入力中は自動的に分析が実行されます</li>
       </ul>
