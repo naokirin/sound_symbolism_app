@@ -1,15 +1,10 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
-  
   export let value: string = '';
   export let placeholder: string = 'ひらがなを入力してください';
   export let debounceMs: number = 300;
   export let maxLength: number = 50;
-
-  const dispatch = createEventDispatcher<{
-    input: string;
-    analyze: string;
-  }>();
+  export let onInput: (value: string) => void = () => {};
+  export let onAnalyze: (value: string) => void = () => {};
 
   let debounceTimer: number;
   let inputElement: HTMLInputElement;
@@ -17,7 +12,7 @@
 
   // ひらがな・カタカナ・長音記号・促音のみを許可するフィルタ
   function filterJapaneseText(text: string): string {
-    return text.replace(/[^ぁ-んァ-ヴ]/g, '').substring(0, maxLength);
+    return text.replace(/[^ぁ-んァ-ヴーっ]/g, '').substring(0, maxLength);
   }
 
   // 入力ハンドラ - シンプルなアプローチ
@@ -32,14 +27,14 @@
     }
     
     value = filteredValue;
-    dispatch('input', value);
+    onInput(value);
     
     // デバウンス処理
     clearTimeout(debounceTimer);
     if (value.trim() && value !== lastAnalyzedValue) {
       debounceTimer = setTimeout(() => {
         lastAnalyzedValue = value;
-        dispatch('analyze', value);
+        onAnalyze(value);
       }, debounceMs);
     }
   }
@@ -58,13 +53,13 @@
     const newValue = value.substring(0, start) + filtered + value.substring(end);
     value = filterJapaneseText(newValue);
     
-    dispatch('input', value);
+    onInput(value);
     
     clearTimeout(debounceTimer);
     if (value.trim() && value !== lastAnalyzedValue) {
       debounceTimer = setTimeout(() => {
         lastAnalyzedValue = value;
-        dispatch('analyze', value);
+        onAnalyze(value);
       }, debounceMs);
     }
   }
@@ -78,11 +73,11 @@
       inputElement.value = '';
     }
     inputElement?.focus();
-    dispatch('input', value);
+    onInput(value);
   }
 
   // バリデーション
-  $: isValid = value.length > 0 && /[ひらがなカタカナ]/.test(value);
+  $: isValid = value.length > 0 && /[ぁ-んァ-ヴーっ]/.test(value);
   $: charCount = value.length;
   $: remainingChars = maxLength - charCount;
 
@@ -94,7 +89,7 @@
     if (inputElement) {
       inputElement.value = sample;
     }
-    dispatch('input', value);
+    onInput(value);
     
     clearTimeout(debounceTimer);
     if (value !== lastAnalyzedValue) {

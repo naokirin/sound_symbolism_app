@@ -41,12 +41,12 @@
     }
   }
 
-  function handleInputChange(event: CustomEvent<string>) {
-    input = event.detail;
+  function handleInputChange(value: string) {
+    input = value;
   }
 
-  function handleAnalyzeEvent(event: CustomEvent<string>) {
-    handleAnalyze(event.detail);
+  function handleAnalyzeEvent(value: string) {
+    handleAnalyze(value);
   }
 </script>
 
@@ -70,8 +70,8 @@
     <section class="input-section">
       <TextInput
         bind:value={input}
-        on:input={handleInputChange}
-        on:analyze={handleAnalyzeEvent}
+        onInput={handleInputChange}
+        onAnalyze={handleAnalyzeEvent}
         placeholder="ひらがな・カタカナを入力してください"
         maxLength={20}
       />
