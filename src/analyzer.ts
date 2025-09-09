@@ -1,40 +1,105 @@
-// analyzer.ts 内に追加
+/**
+ * 印象語と5軸スコアのマッピング
+ * bright: 明るい-暗い, heavy: 重厚-軽薄, soft: 柔らかい-硬い
+ * sharp: 鋭い-鈍い, light: 軽やか-重い
+ */
 export const impressionAxis: Record<string, Record<string, number>> = {
-  "明るい": { bright: 1, heavy: 0, soft: 1 },
-  "暗い": { bright: 0, heavy: 1, soft: 0 },
-  "重い": { bright: 0, heavy: 1, soft: 0 },
-  "軽快": { bright: 1, heavy: 0, soft: 1 },
-  "柔らかい": { bright: 0, heavy: 0, soft: 1 },
-  "硬い": { bright: 0, heavy: 1, soft: 0 },
-  "力強い": { bright: 0, heavy: 1, soft: 0 },
-  "優雅": { bright: 1, heavy: 0, soft: 1 },
-  "繊細": { bright: 1, heavy: 0, soft: 1 },
-  "安定": { bright: 0, heavy: 1, soft: 1 },
-  // 必要に応じて追加
+  // 明るさ軸
+  "明るい": { bright: 1, heavy: 0, soft: 0, sharp: 0, light: 1 },
+  "暗い": { bright: -1, heavy: 0, soft: 0, sharp: 0, light: -1 },
+  
+  // 重厚さ軸
+  "重い": { bright: -1, heavy: 1, soft: 0, sharp: 0, light: -1 },
+  "軽快": { bright: 1, heavy: -1, soft: 0, sharp: 1, light: 1 },
+  "重厚": { bright: 0, heavy: 1, soft: 0, sharp: 0, light: -1 },
+  
+  // 質感軸
+  "柔らかい": { bright: 0, heavy: 0, soft: 1, sharp: -1, light: 0 },
+  "硬い": { bright: 0, heavy: 1, soft: -1, sharp: 1, light: 0 },
+  
+  // 鋭さ軸
+  "鋭い": { bright: 1, heavy: 0, soft: -1, sharp: 1, light: 1 },
+  "鈍い": { bright: -1, heavy: 1, soft: 1, sharp: -1, light: -1 },
+  "切れ味": { bright: 1, heavy: 0, soft: -1, sharp: 1, light: 1 },
+  
+  // 軽やかさ軸
+  "軽やか": { bright: 1, heavy: -1, soft: 0, sharp: 0, light: 1 },
+  "薄い": { bright: 0, heavy: -1, soft: 0, sharp: 0, light: 1 },
+  "風のような": { bright: 1, heavy: -1, soft: 1, sharp: 0, light: 1 },
+  
+  // その他の印象語
+  "力強い": { bright: 0, heavy: 1, soft: -1, sharp: 0, light: -1 },
+  "優雅": { bright: 1, heavy: 0, soft: 1, sharp: 0, light: 1 },
+  "繊細": { bright: 1, heavy: -1, soft: 1, sharp: 1, light: 1 },
+  "安定": { bright: 0, heavy: 1, soft: 0, sharp: -1, light: -1 },
+  "親しみやすい": { bright: 1, heavy: 0, soft: 1, sharp: 0, light: 0 },
+  "穏やか": { bright: 0, heavy: 0, soft: 1, sharp: -1, light: 0 },
+  "濁った": { bright: -1, heavy: 1, soft: 0, sharp: -1, light: -1 },
+  "ざらついた": { bright: -1, heavy: 1, soft: -1, sharp: 0, light: -1 },
+  "明確": { bright: 1, heavy: 0, soft: 0, sharp: 1, light: 1 }
 };
 
+/**
+ * 印象語から5軸スコアを計算
+ * @param details - 分析結果の詳細（印象語の配列）
+ * @returns 5軸の印象スコア
+ */
 export function computeImpressionScores(details: Record<string, string[]>) {
-  const axes = { bright: 0, heavy: 0, soft: 0 };
+  const axes = { bright: 0, heavy: 0, soft: 0, sharp: 0, light: 0 };
+  
   for (const words of Object.values(details)) {
     for (const word of words) {
       if (impressionAxis[word]) {
-        axes.bright += impressionAxis[word].bright;
-        axes.heavy += impressionAxis[word].heavy;
-        axes.soft += impressionAxis[word].soft;
+        axes.bright += impressionAxis[word].bright || 0;
+        axes.heavy += impressionAxis[word].heavy || 0;
+        axes.soft += impressionAxis[word].soft || 0;
+        axes.sharp += impressionAxis[word].sharp || 0;
+        axes.light += impressionAxis[word].light || 0;
       }
     }
   }
   return axes;
 }
 
-// 総合コメントを印象軸ベースで生成
-export function generateImpressionComment(axes: { bright: number; heavy: number; soft: number }): string {
+/**
+ * 5軸スコアベースで自然言語コメントを生成
+ * @param axes - 5軸の印象スコア
+ * @returns 自然言語での印象説明
+ */
+export function generateImpressionComment(axes: { bright: number; heavy: number; soft: number; sharp: number; light: number }): string {
   const parts = [];
-  if (axes.bright > axes.heavy && axes.bright > axes.soft) parts.push("明るい印象です");
-  if (axes.heavy > axes.bright && axes.heavy > axes.soft) parts.push("重厚な印象です");
-  if (axes.soft > axes.bright && axes.soft > axes.heavy) parts.push("柔らかい印象です");
-  if (parts.length === 0) parts.push("バランスの取れた印象です");
-  return parts.join("。");
+  const threshold = 1; // 特徴的とみなすスコアの閾値
+  
+  // 各軸で最も特徴的な傾向を抽出
+  if (Math.abs(axes.bright) >= threshold) {
+    parts.push(axes.bright > 0 ? "明るく" : "暗く");
+  }
+  
+  if (Math.abs(axes.heavy) >= threshold) {
+    parts.push(axes.heavy > 0 ? "重厚で" : "軽やかで");
+  }
+  
+  if (Math.abs(axes.soft) >= threshold) {
+    parts.push(axes.soft > 0 ? "柔らかい" : "硬い");
+  }
+  
+  if (Math.abs(axes.sharp) >= threshold) {
+    parts.push(axes.sharp > 0 ? "鋭い" : "鈍い");
+  }
+  
+  if (Math.abs(axes.light) >= threshold) {
+    parts.push(axes.light > 0 ? "軽快な" : "重い");
+  }
+  
+  // コメント生成
+  if (parts.length === 0) {
+    return "バランスの取れた中性的な印象です";
+  } else if (parts.length === 1) {
+    return `${parts[0]}印象です`;
+  } else {
+    const lastPart = parts.pop();
+    return `${parts.join("、")}、${lastPart}印象です`;
+  }
 }
 
 export interface Rules {
@@ -55,12 +120,122 @@ export interface Rules {
   };
 }
 
+export interface PhonemeAnalysis {
+  consonants: Record<string, string[]>;
+  vowels: Record<string, string[]>;
+}
+
+export interface SoundAnalysisResult {
+  summary: string;
+  details: Record<string, string[]>;
+  phonemeAnalysis: PhonemeAnalysis;
+  impressionScores: {
+    bright: number;
+    heavy: number;
+    soft: number;
+    sharp: number;
+    light: number;
+  };
+  confidence: number;
+}
+
 export interface AnalysisResult {
   summary: string;
   details: Record<string, string[]>;
 }
 
-// ひらがな→簡易ローマ字マッピング
+/**
+ * ひらがな→ローマ字変換関数
+ * @param text - 変換対象のひらがな文字列
+ * @returns ローマ字文字列
+ */
+function toRomaji(text: string): string {
+  const kanaMap: Record<string, string> = {
+    'あ': 'a', 'い': 'i', 'う': 'u', 'え': 'e', 'お': 'o',
+    'か': 'ka', 'き': 'ki', 'く': 'ku', 'け': 'ke', 'こ': 'ko',
+    'が': 'ga', 'ぎ': 'gi', 'ぐ': 'gu', 'げ': 'ge', 'ご': 'go',
+    'さ': 'sa', 'し': 'shi', 'す': 'su', 'せ': 'se', 'そ': 'so',
+    'ざ': 'za', 'じ': 'ji', 'ず': 'zu', 'ぜ': 'ze', 'ぞ': 'zo',
+    'た': 'ta', 'ち': 'chi', 'つ': 'tsu', 'て': 'te', 'と': 'to',
+    'だ': 'da', 'ぢ': 'ji', 'づ': 'zu', 'で': 'de', 'ど': 'do',
+    'な': 'na', 'に': 'ni', 'ぬ': 'nu', 'ね': 'ne', 'の': 'no',
+    'は': 'ha', 'ひ': 'hi', 'ふ': 'fu', 'へ': 'he', 'ほ': 'ho',
+    'ば': 'ba', 'び': 'bi', 'ぶ': 'bu', 'べ': 'be', 'ぼ': 'bo',
+    'ぱ': 'pa', 'ぴ': 'pi', 'ぷ': 'pu', 'ぺ': 'pe', 'ぽ': 'po',
+    'ま': 'ma', 'み': 'mi', 'む': 'mu', 'め': 'me', 'も': 'mo',
+    'や': 'ya', 'ゆ': 'yu', 'よ': 'yo',
+    'ら': 'ra', 'り': 'ri', 'る': 'ru', 'れ': 're', 'ろ': 'ro',
+    'わ': 'wa', 'を': 'o', 'ん': 'n',
+    // 拗音
+    'きゃ': 'kya', 'きゅ': 'kyu', 'きょ': 'kyo',
+    'しゃ': 'sha', 'しゅ': 'shu', 'しょ': 'sho',
+    'ちゃ': 'cha', 'ちゅ': 'chu', 'ちょ': 'cho',
+    'にゃ': 'nya', 'にゅ': 'nyu', 'にょ': 'nyo',
+    'ひゃ': 'hya', 'ひゅ': 'hyu', 'ひょ': 'hyo',
+    'みゃ': 'mya', 'みゅ': 'myu', 'みょ': 'myo',
+    'りゃ': 'rya', 'りゅ': 'ryu', 'りょ': 'ryo',
+    'ぎゃ': 'gya', 'ぎゅ': 'gyu', 'ぎょ': 'gyo',
+    'じゃ': 'ja', 'じゅ': 'ju', 'じょ': 'jo',
+    'びゃ': 'bya', 'びゅ': 'byu', 'びょ': 'byo',
+    'ぴゃ': 'pya', 'ぴゅ': 'pyu', 'ぴょ': 'pyo',
+    'っ': 'っ', 'ー': 'ー'
+  };
+  
+  let romaji = '';
+  for (let i = 0; i < text.length; i++) {
+    // 2文字の拗音をチェック
+    if (i + 1 < text.length && kanaMap[text.substring(i, i + 2)]) {
+      romaji += kanaMap[text.substring(i, i + 2)];
+      i++; // 2文字処理したのでインデックスを進める
+    } else if (kanaMap[text[i]]) {
+      romaji += kanaMap[text[i]];
+    } else {
+      romaji += text[i]; // 対応しない文字はそのまま
+    }
+  }
+  return romaji;
+}
+
+/**
+ * 音素分析を実行
+ * @param text - 分析対象のひらがな・カタカナ文字列
+ * @param rules - 音象徴ルール定義
+ * @returns 音素レベルの分析結果
+ */
+export function analyzePhonemes(text: string, rules: Rules): PhonemeAnalysis {
+  const result: PhonemeAnalysis = {
+    consonants: {},
+    vowels: {}
+  };
+
+  // ひらがな→ローマ字変換
+  const romaji = toRomaji(text);
+  
+  // 音素に分解して分析
+  for (let i = 0; i < romaji.length; i++) {
+    const char = romaji[i];
+    
+    // 子音の分析
+    if (rules.phoneme.consonants[char]) {
+      if (!result.consonants[char]) {
+        result.consonants[char] = [];
+      }
+      result.consonants[char].push(...rules.phoneme.consonants[char]);
+    }
+    
+    // 母音の分析
+    if (rules.phoneme.vowels[char]) {
+      if (!result.vowels[char]) {
+        result.vowels[char] = [];
+      }
+      result.vowels[char].push(...rules.phoneme.vowels[char]);
+    }
+  }
+
+  return result;
+}
+
+// ひらがな→簡易ローマ字マッピング（既存のanalyzeWordで使用）
 const mapping: Record<string, string> = {
   "あ": "a","い": "i","う": "u","え": "e","お": "o",
   "か": "k","き": "k","く": "k","け": "k","こ": "k",
@@ -115,4 +290,64 @@ export function analyzeWord(word: string, rules: Rules): AnalysisResult {
   const summary = summaryParts.join("。");
 
   return { summary, details };
+}
+
+/**
+ * 音素分析と構造分析を統合した包括的な音象徴分析
+ * @param text - 分析対象の文字列
+ * @param rules - 音象徴ルール定義
+ * @returns 包括的な分析結果
+ */
+export function analyzeSound(text: string, rules: Rules): SoundAnalysisResult {
+  // 既存の構造分析を実行
+  const structureAnalysis = analyzeWord(text, rules);
+  
+  // 音素分析を実行
+  const phonemeAnalysis = analyzePhonemes(text, rules);
+  
+  // 印象スコアを計算（構造分析結果を使用）
+  const baseScores = computeImpressionScores(structureAnalysis.details);
+  
+  // 音素分析結果も印象スコアに統合
+  const phonemeDetails: Record<string, string[]> = {};
+  for (const consonantWords of Object.values(phonemeAnalysis.consonants)) {
+    for (const word of consonantWords) {
+      if (!phonemeDetails.phonemes) phonemeDetails.phonemes = [];
+      phonemeDetails.phonemes.push(word);
+    }
+  }
+  for (const vowelWords of Object.values(phonemeAnalysis.vowels)) {
+    for (const word of vowelWords) {
+      if (!phonemeDetails.phonemes) phonemeDetails.phonemes = [];
+      phonemeDetails.phonemes.push(word);
+    }
+  }
+  
+  const phonemeScores = computeImpressionScores(phonemeDetails);
+  
+  // スコアを統合（5軸対応）
+  const impressionScores = {
+    bright: baseScores.bright + phonemeScores.bright,
+    heavy: baseScores.heavy + phonemeScores.heavy,
+    soft: baseScores.soft + phonemeScores.soft,
+    sharp: baseScores.sharp + phonemeScores.sharp,
+    light: baseScores.light + phonemeScores.light
+  };
+  
+  // 信頼度計算（対応ルール数 / 総文字数）
+  const totalChars = text.length;
+  const coveredChars = Object.keys(phonemeAnalysis.consonants).length + 
+                       Object.keys(phonemeAnalysis.vowels).length;
+  const confidence = totalChars > 0 ? Math.min(coveredChars / totalChars, 1.0) : 0;
+  
+  // 統合コメント生成
+  const enhancedComment = generateImpressionComment(impressionScores);
+  
+  return {
+    summary: enhancedComment,
+    details: structureAnalysis.details,
+    phonemeAnalysis,
+    impressionScores,
+    confidence
+  };
 }
