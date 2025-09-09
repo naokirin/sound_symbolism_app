@@ -1,24 +1,68 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { Rules, SoundAnalysisResult } from "./analyzer";
-  import { analyzeSound } from "./analyzer";
+  import type { Rules, SoundAnalysisResult, ExtendedRules, ExtendedAnalysisResult, AnalysisError } from "./analyzer";
+  import { 
+    analyzeSound, 
+    analyzeWord, 
+    validateRules, 
+    safeAnalyzeWord, 
+    fallbackAnalysis,
+    getUserFriendlyErrorMessage,
+    logAnalysisEvent,
+    systemDiagnostics
+  } from "./analyzer";
   import TextInput from "./lib/TextInput.svelte";
   import RadarChart from "./lib/RadarChart.svelte";
+  import ScoreDisplay from "./lib/ScoreDisplay.svelte";
 
-  let rules: Rules | null = null;
+  let rules: ExtendedRules | null = null;
   let input = "";
   let analysisResult: SoundAnalysisResult | null = null;
+  let scoringResult: ExtendedAnalysisResult | null = null;
   let isAnalyzing = false;
   let errorMessage = "";
+  let showScoring = false; // スコア表示トグル
+  let systemStatus: 'healthy' | 'warning' | 'error' = 'healthy';
+  let fallbackMode = false;
+  let lastAnalysisError: AnalysisError | null = null;
 
   onMount(async () => {
     try {
+      logAnalysisEvent('APP_INIT_START');
+      
+      // システム診断
+      const diagnostics = systemDiagnostics();
+      systemStatus = diagnostics.status;
+      
+      if (diagnostics.status === 'warning') {
+        console.warn('System performance warning:', diagnostics.details);
+      }
+
       const res = await fetch("/rules.json");
       if (!res.ok) throw new Error("ルールファイルの読み込みに失敗しました");
-      rules = await res.json();
+      
+      const loadedRules = await res.json();
+      
+      // ルール検証
+      const rulesValidation = validateRules(loadedRules);
+      if (!rulesValidation.isValid) {
+        throw new Error(`ルールファイルが無効です: ${rulesValidation.error}`);
+      }
+      
+      rules = loadedRules;
+      logAnalysisEvent('APP_INIT_SUCCESS', { 
+        hasScoring: !!rules.scoring,
+        systemStatus: diagnostics.status 
+      });
+      
     } catch (error) {
       console.error("Failed to load rules:", error);
-      errorMessage = "ルールファイルの読み込みに失敗しました。ページを再読み込みしてください。";
+      logAnalysisEvent('APP_INIT_ERROR', { error: error.message });
+      
+      systemStatus = 'error';
+      errorMessage = error instanceof Error 
+        ? error.message 
+        : "ルールファイルの読み込みに失敗しました。ページを再読み込みしてください。";
     }
   });
 
@@ -27,15 +71,86 @@
     
     isAnalyzing = true;
     errorMessage = "";
+    lastAnalysisError = null;
+    fallbackMode = false;
     
     try {
+      logAnalysisEvent('ANALYSIS_START', { text: text.slice(0, 20) + '...' });
+      
       // 少し遅延を追加してリアルタイム感を演出
       await new Promise(resolve => setTimeout(resolve, 150));
-      analysisResult = analyzeSound(text.trim(), rules);
+      
+      // 安全な分析を試行
+      const safeAnalysis = safeAnalyzeWord(text.trim(), rules, false);
+      
+      if (safeAnalysis.error) {
+        // エラーが発生した場合、フォールバック分析を使用
+        lastAnalysisError = safeAnalysis.error;
+        errorMessage = getUserFriendlyErrorMessage(safeAnalysis.error);
+        
+        // 軽微なエラーの場合はフォールバック分析を実行
+        if (safeAnalysis.error.code === 'INVALID_INPUT' && text.trim().length > 0) {
+          try {
+            const fallbackResult = fallbackAnalysis(text.trim());
+            analysisResult = {
+              ...fallbackResult,
+              summary: fallbackResult.summary + "（簡易分析モード）",
+              impressionScores: {
+                bright: 0.5,
+                heavy: 0.5,
+                soft: 0.5,
+                sharp: 0.5,
+                light: 0.5
+              },
+              confidence: 0.3
+            } as SoundAnalysisResult;
+            
+            fallbackMode = true;
+            errorMessage = ""; // フォールバック成功時はエラーメッセージをクリア
+            logAnalysisEvent('FALLBACK_ANALYSIS_SUCCESS');
+          } catch (fallbackError) {
+            console.error("Fallback analysis failed:", fallbackError);
+            analysisResult = null;
+          }
+        } else {
+          analysisResult = null;
+        }
+        
+        scoringResult = null;
+      } else {
+        // 通常の分析が成功
+        analysisResult = analyzeSound(text.trim(), rules);
+        
+        // スコアリング分析（利用可能な場合）
+        if (rules.scoring) {
+          try {
+            const scoringAnalysis = safeAnalyzeWord(text.trim(), rules, true);
+            if (scoringAnalysis.result && 'scoring' in scoringAnalysis.result && scoringAnalysis.result.scoring) {
+              scoringResult = scoringAnalysis.result as ExtendedAnalysisResult;
+              logAnalysisEvent('SCORING_ANALYSIS_SUCCESS');
+            } else {
+              scoringResult = null;
+              logAnalysisEvent('SCORING_ANALYSIS_SKIPPED');
+            }
+          } catch (scoringError) {
+            console.warn("Scoring analysis failed:", scoringError);
+            scoringResult = null;
+            logAnalysisEvent('SCORING_ANALYSIS_ERROR', { error: scoringError.message });
+          }
+        } else {
+          scoringResult = null;
+        }
+        
+        logAnalysisEvent('ANALYSIS_SUCCESS');
+      }
     } catch (error) {
       console.error("Analysis failed:", error);
-      errorMessage = "分析中にエラーが発生しました。入力を確認してください。";
+      logAnalysisEvent('ANALYSIS_ERROR', { error: error.message });
+      
+      errorMessage = "予期しないエラーが発生しました。しばらく時間をおいて再度お試しください。";
       analysisResult = null;
+      scoringResult = null;
+      systemStatus = 'error';
     } finally {
       isAnalyzing = false;
     }
@@ -55,12 +170,30 @@
   <header class="app-header">
     <h1 class="app-title">音象徴分析アプリ</h1>
     <p class="app-subtitle">ひらがな・カタカナの音の印象を5軸で分析</p>
+    
+    <!-- システム状態インジケーター -->
+    {#if systemStatus !== 'healthy'}
+      <div class="system-status" class:warning={systemStatus === 'warning'} class:error={systemStatus === 'error'}>
+        {#if systemStatus === 'warning'}
+          ⚠️ システムパフォーマンスに問題があります
+        {:else if systemStatus === 'error'}
+          ❌ システムエラーが発生しています
+        {/if}
+      </div>
+    {/if}
   </header>
 
   <!-- Error Message -->
   {#if errorMessage}
     <div class="error-message">
       <p>{errorMessage}</p>
+    </div>
+  {/if}
+
+  <!-- フォールバックモード通知 -->
+  {#if fallbackMode}
+    <div class="fallback-notice">
+      <p>📝 簡易分析モードで表示しています。より詳細な分析のためにひらがな・カタカナのみを入力してください。</p>
     </div>
   {/if}
 
@@ -87,31 +220,71 @@
 
     <!-- Results Section -->
     {#if analysisResult && !isAnalyzing}
-      <section class="results-section">
+      <section class="results-section" class:scoring-mode={showScoring && scoringResult && scoringResult.scoring}>
+        <!-- Controls -->
+        <div class="controls-section">
+          {#if scoringResult && scoringResult.scoring}
+            <button 
+              class="toggle-button"
+              class:active={showScoring}
+              on:click={() => showScoring = !showScoring}
+            >
+              {showScoring ? '基本分析を表示' : 'スコア分析を表示'}
+            </button>
+          {/if}
+        </div>
+
         <!-- Summary Comment -->
         <div class="summary-card">
           <h2>総合印象</h2>
-          <p class="summary-text">{analysisResult.summary}</p>
+          <p class="summary-text">{showScoring && scoringResult ? scoringResult.summary : analysisResult.summary}</p>
           <div class="confidence-indicator">
             <span class="confidence-label">信頼度:</span>
             <div class="confidence-bar">
-              <div class="confidence-fill" style="width: {analysisResult.confidence * 100}%"></div>
+              <div class="confidence-fill" style="width: {(showScoring && scoringResult ? scoringResult.confidence || 0 : analysisResult.confidence) * 100}%"></div>
             </div>
-            <span class="confidence-value">{Math.round(analysisResult.confidence * 100)}%</span>
+            <span class="confidence-value">{Math.round((showScoring && scoringResult ? scoringResult.confidence || 0 : analysisResult.confidence) * 100)}%</span>
           </div>
         </div>
 
-        <!-- Radar Chart -->
-        <div class="chart-card">
-          <h2>印象レーダーチャート</h2>
-          <div class="chart-container">
-            <RadarChart 
-              data={analysisResult.impressionScores}
-              confidence={analysisResult.confidence}
-              size={Math.min(300, window.innerWidth - 80)}
+        <!-- Chart Display -->
+        {#if showScoring && scoringResult && scoringResult.scoring}
+          <!-- スコア表示 -->
+          <div class="chart-card score-display-card">
+            <h2>詳細スコア分析</h2>
+            <ScoreDisplay 
+              scoringResult={scoringResult.scoring}
+              size={400}
+              showDetails={true}
             />
           </div>
-        </div>
+          
+          <!-- スコアリング用レーダーチャート -->
+          <div class="chart-card">
+            <h2>スコアレーダーチャート</h2>
+            <div class="chart-container">
+              <RadarChart 
+                data={null}
+                scoringData={scoringResult.scoring.categoryScores}
+                confidence={scoringResult.scoring.confidence}
+                size={Math.min(300, window.innerWidth - 80)}
+              />
+            </div>
+          </div>
+        {:else}
+          <!-- 従来のレーダーチャート -->
+          <div class="chart-card">
+            <h2>印象レーダーチャート</h2>
+            <div class="chart-container">
+              <RadarChart 
+                data={analysisResult.impressionScores}
+                scoringData={null}
+                confidence={analysisResult.confidence}
+                size={Math.min(300, window.innerWidth - 80)}
+              />
+            </div>
+          </div>
+        {/if}
 
         <!-- Details -->
         <div class="details-card">
@@ -252,6 +425,31 @@
     font-weight: 300;
   }
 
+  /* System Status */
+  .system-status {
+    background: #fef3c7;
+    border: 1px solid #fde68a;
+    border-radius: 8px;
+    padding: 8px 16px;
+    margin-top: 12px;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 500;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .system-status.warning {
+    background: #fef3c7;
+    border-color: #fde68a;
+    color: #d97706;
+  }
+
+  .system-status.error {
+    background: #fee2e2;
+    border-color: #fecaca;
+    color: #dc2626;
+  }
+
   /* Error Message */
   .error-message {
     background: #fee2e2;
@@ -261,6 +459,22 @@
     color: #dc2626;
     text-align: center;
     animation: fadeIn 0.3s ease;
+  }
+
+  /* Fallback Notice */
+  .fallback-notice {
+    background: #e0f2fe;
+    border: 1px solid #b3e5fc;
+    border-radius: 8px;
+    padding: 12px;
+    color: #0277bd;
+    text-align: center;
+    font-size: 0.9rem;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .fallback-notice p {
+    margin: 0;
   }
 
   /* Main Content */
@@ -300,6 +514,39 @@
     display: grid;
     gap: 24px;
     animation: fadeIn 0.5s ease;
+  }
+
+  /* Controls Section */
+  .controls-section {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+
+  .toggle-button {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 24px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+
+  .toggle-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+  }
+
+  .toggle-button.active {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  }
+
+  .toggle-button:active {
+    transform: translateY(0);
   }
 
   /* Card Styles */
@@ -557,6 +804,11 @@
     .confidence-bar {
       height: 8px;
     }
+
+    .toggle-button {
+      padding: 10px 20px;
+      font-size: 0.85rem;
+    }
   }
 
   @media (max-width: 480px) {
@@ -664,8 +916,14 @@
     .results-section {
       grid-template-columns: 1fr 1fr;
       grid-template-areas: 
+        "controls controls"
         "summary chart"
         "details details";
+      gap: 24px;
+    }
+
+    .controls-section {
+      grid-area: controls;
     }
 
     .summary-card {
@@ -678,6 +936,48 @@
 
     .details-card {
       grid-area: details;
+    }
+  }
+
+  /* スコア表示モード用のレイアウト */
+  @media (min-width: 1024px) {
+    .results-section.scoring-mode {
+      grid-template-columns: 1fr 1fr;
+      grid-template-areas: 
+        "controls controls"
+        "summary score-display"
+        "chart chart"
+        "details details";
+      gap: 24px;
+    }
+
+    .results-section.scoring-mode .summary-card {
+      grid-area: summary;
+    }
+
+    .results-section.scoring-mode .chart-card:first-of-type {
+      grid-area: score-display;
+    }
+
+    .results-section.scoring-mode .chart-card:nth-of-type(2) {
+      grid-area: chart;
+    }
+
+    .results-section.scoring-mode .details-card {
+      grid-area: details;
+    }
+
+    /* ScoreDisplay専用のスタイル調整 */
+    .score-display-card {
+      min-height: fit-content;
+      max-height: none;
+      overflow: visible;
+    }
+
+    /* ScoreDisplayコンテンツの高さ制限を解除 */
+    .score-display-card :global(.score-display) {
+      max-height: none;
+      overflow: visible;
     }
   }
 </style>

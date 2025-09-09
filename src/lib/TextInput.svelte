@@ -1,10 +1,14 @@
 <script lang="ts">
+  import { createEventDispatcher } from 'svelte';
+
   export let value: string = '';
   export let placeholder: string = 'テキストを入力してください';
   export let debounceMs: number = 300;
   export let maxLength: number = 50;
   export let onInput: (value: string) => void = () => {};
   export let onAnalyze: (value: string) => void = () => {};
+
+  const dispatch = createEventDispatcher();
 
   let debounceTimer: number;
   let inputElement: HTMLInputElement;
@@ -95,7 +99,7 @@
     clearTimeout(debounceTimer);
     if (value !== lastAnalyzedValue) {
       lastAnalyzedValue = value;
-      dispatch('analyze', value);
+      onAnalyze(value);
     }
   }
 </script>

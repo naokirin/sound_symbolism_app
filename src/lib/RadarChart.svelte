@@ -1,24 +1,61 @@
 <script lang="ts">
+  import type { CategoryScore } from '../analyzer';
+
+  // 従来の印象分析データ型
   export let data: {
-    bright: number;
-    heavy: number;
-    soft: number;
-    sharp: number;
-    light: number;
-  };
+    bright?: number;
+    heavy?: number;
+    soft?: number;
+    sharp?: number;
+    light?: number;
+  } | null = null;
+  
+  // 新しいスコアリング結果データ型
+  export let scoringData: CategoryScore[] | null = null;
+  
   export let confidence: number = 1;
   export let size: number = 300;
 
   let hoveredAxis: string | null = null;
 
-  // 5軸の座標を計算（12時から時計回りに配置）
-  const axes = [
-    { key: 'bright', label: '明るさ', angle: 0 },      // 12時
-    { key: 'sharp', label: '鋭さ', angle: 72 },        // 2時24分
-    { key: 'light', label: '軽やかさ', angle: 144 },   // 4時48分
-    { key: 'soft', label: '柔らかさ', angle: 216 },    // 7時12分
-    { key: 'heavy', label: '重厚さ', angle: 288 }       // 9時36分
-  ];
+  // カテゴリ名の日本語マッピング
+  const categoryLabels: Record<string, string> = {
+    bright: '明るさ',
+    heavy: '重厚さ',
+    soft: '柔らかさ',
+    sharp: '鋭さ',
+    light: '軽やかさ',
+    brightness: '明るさ',
+    heaviness: '重厚さ',
+    softness: '柔らかさ',
+    sharpness: '鋭さ',
+    hardness: '硬さ'
+  };
+
+  // 動的軸生成：スコアリングデータがある場合はそれを使用、なければ従来の5軸
+  $: axes = (() => {
+    if (scoringData && scoringData.length > 0) {
+      // スコアリングデータから軸を生成
+      const angleStep = 360 / scoringData.length;
+      return scoringData.map((category, index) => ({
+        key: category.category,
+        label: categoryLabels[category.category] || category.category,
+        angle: index * angleStep,
+        scoreData: category
+      }));
+    } else if (data) {
+      // 従来の5軸設定
+      return [
+        { key: 'bright', label: '明るさ', angle: 0 },      // 12時
+        { key: 'sharp', label: '鋭さ', angle: 72 },        // 2時24分
+        { key: 'light', label: '軽やかさ', angle: 144 },   // 4時48分
+        { key: 'soft', label: '柔らかさ', angle: 216 },    // 7時12分
+        { key: 'heavy', label: '重厚さ', angle: 288 }       // 9時36分
+      ];
+    } else {
+      return [];
+    }
+  })();
 
   const center = size / 2;
   const maxRadius = center * 0.8;
@@ -34,12 +71,28 @@
 
   // データポイントの座標を計算
   $: dataPoints = axes.map(axis => {
-    const value = data[axis.key as keyof typeof data];
-    const normalizedValue = Math.max(-1, Math.min(1, value)); // -1から1にクランプ
-    const radius = maxRadius * ((normalizedValue + 1) / 2); // 0からmaxRadiusに変換
+    let value: number;
+    let normalizedValue: number;
+    
+    if (scoringData && 'scoreData' in axis) {
+      // スコアリングデータの場合：0-1の正規化スコアを使用
+      value = axis.scoreData.score / axis.scoreData.maxScore;
+      normalizedValue = Math.max(0, Math.min(1, value)); // 0から1にクランプ
+    } else if (data && axis.key in data) {
+      // 従来のデータの場合：-1から1の範囲
+      value = data[axis.key as keyof typeof data] || 0;
+      normalizedValue = Math.max(-1, Math.min(1, value)); // -1から1にクランプ
+      normalizedValue = (normalizedValue + 1) / 2; // 0から1に変換
+    } else {
+      value = 0;
+      normalizedValue = 0;
+    }
+    
+    const radius = maxRadius * normalizedValue;
     return {
       ...axis,
-      value: normalizedValue,
+      value: scoringData ? value : (value || 0), // 元の値を保持
+      normalizedValue,
       ...getCoordinates(axis.angle, radius)
     };
   });
@@ -168,8 +221,14 @@
     {#if hoveredPoint}
       <div class="tooltip" style="--confidence: {confidence}">
         <strong>{hoveredPoint.label}</strong><br>
-        スコア: {hoveredPoint.value.toFixed(2)}<br>
-        信頼度: {(confidence * 100).toFixed(0)}%
+        {#if scoringData && 'scoreData' in hoveredPoint}
+          スコア: {(hoveredPoint.value * 100).toFixed(1)}%<br>
+          信頼度: {(hoveredPoint.scoreData.confidence * 100).toFixed(0)}%<br>
+          適用ルール: {hoveredPoint.scoreData.appliedRules.length}個
+        {:else}
+          スコア: {hoveredPoint.value.toFixed(2)}<br>
+          信頼度: {(confidence * 100).toFixed(0)}%
+        {/if}
       </div>
     {/if}
   {/if}

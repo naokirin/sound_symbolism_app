@@ -172,6 +172,50 @@ export interface AnalysisResult {
   details: Record<string, string[]>;
 }
 
+// スコアリング関連の型定義
+export interface ScoringRule {
+  category: string;
+  pattern: string;
+  score: number;
+  weight: number;
+  description: string;
+}
+
+export interface ExtendedRules extends Rules {
+  scoring?: {
+    impressions: Record<string, ScoringRule[]>;
+    phonetic: Record<string, ScoringRule[]>;
+    structural: Record<string, ScoringRule[]>;
+  };
+}
+
+export interface CategoryScore {
+  category: string;
+  score: number;
+  maxScore: number;
+  confidence: number;
+  appliedRules: string[];
+}
+
+export interface ScoringResult {
+  totalScore: number;
+  maxPossibleScore: number;
+  normalizedScore: number;
+  categoryScores: CategoryScore[];
+  confidence: number;
+  breakdown: Record<string, number>;
+}
+
+export interface ExtendedAnalysisResult extends AnalysisResult {
+  scoring?: ScoringResult;
+  confidence?: number;
+  metadata?: {
+    analysisVersion: string;
+    timestamp: string;
+    rulesVersion: string;
+  };
+}
+
 /**
  * ひらがな→ローマ字変換関数
  * @param text - 変換対象のひらがな文字列
@@ -260,47 +304,826 @@ const mapping: Record<string, string> = {
   "や": "y","ゆ": "y","よ": "y",
   "ん": "n","っ": "っ","ー": "ー"
 };
+// パフォーマンス最適化機能
+// キャッシュとメモ化の実装
 
-export function analyzeWord(word: string, rules: Rules): AnalysisResult {
-  const details: Record<string, string[]> = {
-    start: [],
-    end: [],
-    length: [],
-    repetition: []
-  };
+// LRUキャッシュの実装
+class LRUCache<K, V> {
+  private capacity: number;
+  private cache: Map<K, V>;
 
-  const startChar = word[0];
-  const endChar = word[word.length - 1];
-  const startSymbol = mapping[startChar];
-  const endSymbol = mapping[endChar];
+  constructor(capacity: number) {
+    this.capacity = capacity;
+    this.cache = new Map();
+  }
 
-  // 開始音
-  if (rules.start.consonants[startSymbol]) details.start.push(...rules.start.consonants[startSymbol]);
-  if (rules.start.vowels[startSymbol]) details.start.push(...rules.start.vowels[startSymbol]);
+  get(key: K): V | undefined {
+    if (this.cache.has(key)) {
+      // アクセスされたアイテムを最新に移動
+      const value = this.cache.get(key)!;
+      this.cache.delete(key);
+      this.cache.set(key, value);
+      return value;
+    }
+    return undefined;
+  }
 
-  // 終了音
-  if (rules.structure.ending[endSymbol]) details.end.push(...rules.structure.ending[endSymbol]);
+  set(key: K, value: V): void {
+    if (this.cache.has(key)) {
+      // 既存のキーを削除
+      this.cache.delete(key);
+    } else if (this.cache.size >= this.capacity) {
+      // 容量超過時は最も古いアイテムを削除
+      const firstKey = this.cache.keys().next().value;
+      this.cache.delete(firstKey);
+    }
+    this.cache.set(key, value);
+  }
 
-  // 長さ
-  if (word.length <= 2) details.length.push(...rules.structure.length.short);
-  else if (word.length <= 4) details.length.push(...rules.structure.length.medium);
-  else details.length.push(...rules.structure.length.long);
+  clear(): void {
+    this.cache.clear();
+  }
 
-  // 繰り返し
-  const unique = new Set(word.split(""));
-  if (unique.size <= word.length / 2) details.repetition.push(...rules.structure.repetition.double);
+  size(): number {
+    return this.cache.size;
+  }
+}
 
-  // 総合コメント生成
-  const summaryParts: string[] = [];
-  for (const [category, words] of Object.entries(details)) {
-    if (words.length > 0) {
-      const sample = words.slice(0, 2).join("、");
-      summaryParts.push(`${category}は${sample}の印象があります`);
+// グローバルキャッシュインスタンス
+const phonemeAnalysisCache = new LRUCache<string, PhonemeAnalysis>(1000);
+const scoringCache = new LRUCache<string, ScoringResult>(500);
+const normalizedTextCache = new LRUCache<string, string>(2000);
+
+// テキスト正規化のメモ化
+function memoizedNormalizeText(text: string): string {
+  const cached = normalizedTextCache.get(text);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  // テキスト正規化処理
+  let normalized = text.trim();
+  
+  // 全角英数字を半角に変換
+  normalized = normalized.replace(/[Ａ-Ｚａ-ｚ０-９]/g, (char) => {
+    return String.fromCharCode(char.charCodeAt(0) - 0xFEE0);
+  });
+  
+  // 不要な文字を除去（ひらがな、カタカナ、長音、促音以外）
+  normalized = normalized.replace(/[^\u3041-\u3096\u30A1-\u30F6\u30FC\u3063\u3083\u3085\u3087\u308E]/g, '');
+  
+  normalizedTextCache.set(text, normalized);
+  return normalized;
+}
+
+// 音素分析のメモ化版
+function memoizedAnalyzePhonemes(text: string, rules: Rules): PhonemeAnalysis {
+  const cacheKey = `${text}:${JSON.stringify(rules).slice(0, 100)}`; // ルールの一部をキーに含める
+  const cached = phonemeAnalysisCache.get(cacheKey);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const result = analyzePhonemes(text, rules);
+  phonemeAnalysisCache.set(cacheKey, result);
+  return result;
+}
+
+// スコアリング計算のメモ化版
+function memoizedCalculateScoring(text: string, rules: ExtendedRules): ScoringResult {
+  const cacheKey = `${text}:${JSON.stringify(rules.scoring || {}).slice(0, 100)}`;
+  const cached = scoringCache.get(cacheKey);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const result = calculateScoring(text, rules);
+  scoringCache.set(cacheKey, result);
+  return result;
+}
+
+// バッチ処理用の最適化された分析関数
+export function analyzeBatch(texts: string[], rules: ExtendedRules, includeScoring: boolean = false): Map<string, AnalysisResult | ExtendedAnalysisResult> {
+  const results = new Map<string, AnalysisResult | ExtendedAnalysisResult>();
+  const startTime = performance.now();
+  
+  // テキストを長さでソートして効率的に処理
+  const sortedTexts = [...texts].sort((a, b) => a.length - b.length);
+  
+  for (const text of sortedTexts) {
+    try {
+      const normalizedText = memoizedNormalizeText(text);
+      if (!normalizedText) {
+        continue; // 空のテキストをスキップ
+      }
+
+      const result = analyzeWord(normalizedText, rules, includeScoring);
+      results.set(text, result);
+      
+      // 500msごとにブレークしてUI応答性を保つ
+      if (performance.now() - startTime > 500) {
+        // 非同期的に残りを処理
+        setTimeout(() => {
+          const remainingTexts = sortedTexts.slice(results.size);
+          if (remainingTexts.length > 0) {
+            analyzeBatch(remainingTexts, rules, includeScoring);
+          }
+        }, 10);
+        break;
+      }
+    } catch (error) {
+      console.warn(`Failed to analyze text: ${text}`, error);
+      continue;
     }
   }
-  const summary = summaryParts.join("。");
+  
+  return results;
+}
 
-  return { summary, details };
+// 大量テキスト処理用のチャンク処理
+export function analyzeTextChunks(text: string, rules: ExtendedRules, chunkSize: number = 50): Promise<ExtendedAnalysisResult[]> {
+  return new Promise((resolve, reject) => {
+    try {
+      // テキストをチャンクに分割
+      const chunks: string[] = [];
+      for (let i = 0; i < text.length; i += chunkSize) {
+        chunks.push(text.slice(i, i + chunkSize));
+      }
+      
+      const results: ExtendedAnalysisResult[] = [];
+      let processedChunks = 0;
+      
+      const processChunk = (chunkIndex: number) => {
+        if (chunkIndex >= chunks.length) {
+          resolve(results);
+          return;
+        }
+        
+        try {
+          const chunk = chunks[chunkIndex];
+          const result = analyzeWord(chunk, rules, true);
+          if ('scoring' in result && result.scoring) {
+            results.push(result as ExtendedAnalysisResult);
+          }
+          
+          processedChunks++;
+          
+          // 次のチャンクを非同期で処理
+          setTimeout(() => processChunk(chunkIndex + 1), 1);
+        } catch (error) {
+          console.warn(`Failed to process chunk ${chunkIndex}:`, error);
+          processedChunks++;
+          setTimeout(() => processChunk(chunkIndex + 1), 1);
+        }
+      };
+      
+      processChunk(0);
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
+// キャッシュ管理関数
+export function clearAnalysisCache(): void {
+  phonemeAnalysisCache.clear();
+  scoringCache.clear();
+  normalizedTextCache.clear();
+}
+
+export function getCacheStats(): { phoneme: number; scoring: number; normalized: number } {
+  return {
+    phoneme: phonemeAnalysisCache.size(),
+    scoring: scoringCache.size(),
+    normalized: normalizedTextCache.size()
+  };
+}
+
+// Web Worker用の分析関数（将来の拡張用）
+export function createAnalysisWorker(): Worker | null {
+  if (typeof Worker === 'undefined') {
+    return null; // Web Worker非対応環境
+  }
+
+  const workerCode = `
+    // Web Worker内での分析処理
+    self.onmessage = function(e) {
+      const { text, rules, includeScoring } = e.data;
+      
+      try {
+        // 簡単な分析処理（実際の実装では複雑な計算を行う）
+        const result = {
+          text: text,
+          timestamp: Date.now(),
+          simplified: true
+        };
+        
+        self.postMessage({ success: true, result });
+      } catch (error) {
+        self.postMessage({ success: false, error: error.message });
+      }
+    };
+  `;
+
+  const blob = new Blob([workerCode], { type: 'application/javascript' });
+  return new Worker(URL.createObjectURL(blob));
+}
+
+// パフォーマンス監視
+export function measurePerformance<T>(fn: () => T, label: string): T {
+  const start = performance.now();
+  const result = fn();
+  const end = performance.now();
+  
+  if (end - start > 100) { // 100ms以上の処理を警告
+    console.warn(`Performance warning: ${label} took ${(end - start).toFixed(2)}ms`);
+  }
+  
+  return result;
+}
+
+// エラーハンドリングと検証機能
+
+// カスタムエラークラス
+export class AnalysisError extends Error {
+  public code: string;
+  public details?: any;
+
+  constructor(message: string, code: string, details?: any) {
+    super(message);
+    this.name = 'AnalysisError';
+    this.code = code;
+    this.details = details;
+  }
+}
+
+// 入力検証関数
+export function validateInput(text: string): { isValid: boolean; error?: string } {
+  if (!text || typeof text !== 'string') {
+    return {
+      isValid: false,
+      error: '入力テキストが無効です。文字列を入力してください。'
+    };
+  }
+
+  if (text.trim().length === 0) {
+    return {
+      isValid: false,
+      error: '空のテキストは分析できません。ひらがな・カタカナを入力してください。'
+    };
+  }
+
+  if (text.length > 100) {
+    return {
+      isValid: false,
+      error: 'テキストが長すぎます。100文字以内で入力してください。'
+    };
+  }
+
+  // ひらがな・カタカナ・記号のみ許可
+  const validChars = /^[\u3041-\u3096\u30A1-\u30F6\u30FC\u3063\u3083\u3085\u3087\u308E\s]*$/;
+  if (!validChars.test(text)) {
+    return {
+      isValid: false,
+      error: 'ひらがな・カタカナのみ入力可能です。英数字や漢字は使用できません。'
+    };
+  }
+
+  return { isValid: true };
+}
+
+// ルールファイル検証
+export function validateRules(rules: any): { isValid: boolean; error?: string } {
+  if (!rules || typeof rules !== 'object') {
+    return {
+      isValid: false,
+      error: 'ルールファイルの形式が無効です。'
+    };
+  }
+
+  // 必須セクションの確認
+  const requiredSections = ['phoneme', 'structure', 'rhyme', 'start'];
+  for (const section of requiredSections) {
+    if (!rules[section]) {
+      return {
+        isValid: false,
+        error: `ルールファイルに必須セクション '${section}' がありません。`
+      };
+    }
+  }
+
+  // phonemeセクションの詳細確認
+  if (!rules.phoneme.consonants || !rules.phoneme.vowels) {
+    return {
+      isValid: false,
+      error: 'ルールファイルの音素セクションが不完全です。'
+    };
+  }
+
+  // スコアリングルールの検証（存在する場合）
+  if (rules.scoring) {
+    if (!rules.scoring.phoneme || !rules.scoring.structure) {
+      return {
+        isValid: false,
+        error: 'スコアリングルールの構造が無効です。'
+      };
+    }
+  }
+
+  return { isValid: true };
+}
+
+// エラーレポート生成
+export function generateErrorReport(error: Error, context?: any): string {
+  const timestamp = new Date().toISOString();
+  const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : 'Unknown';
+  
+  let report = `エラーレポート (${timestamp})\n`;
+  report += `エラー名: ${error.name}\n`;
+  report += `メッセージ: ${error.message}\n`;
+  
+  if (error instanceof AnalysisError) {
+    report += `エラーコード: ${error.code}\n`;
+    if (error.details) {
+      report += `詳細: ${JSON.stringify(error.details, null, 2)}\n`;
+    }
+  }
+  
+  if (error.stack) {
+    report += `スタックトレース:\n${error.stack}\n`;
+  }
+  
+  if (context) {
+    report += `コンテキスト: ${JSON.stringify(context, null, 2)}\n`;
+  }
+  
+  report += `ブラウザ: ${userAgent}\n`;
+  
+  return report;
+}
+
+// 安全な分析実行関数
+export function safeAnalyzeWord(
+  word: string, 
+  rules: Rules | ExtendedRules, 
+  includeScoring: boolean = false
+): { result?: AnalysisResult | ExtendedAnalysisResult; error?: AnalysisError } {
+  try {
+    // 入力検証
+    const inputValidation = validateInput(word);
+    if (!inputValidation.isValid) {
+      throw new AnalysisError(
+        inputValidation.error || '入力が無効です',
+        'INVALID_INPUT',
+        { input: word }
+      );
+    }
+
+    // ルール検証
+    const rulesValidation = validateRules(rules);
+    if (!rulesValidation.isValid) {
+      throw new AnalysisError(
+        rulesValidation.error || 'ルールが無効です',
+        'INVALID_RULES'
+      );
+    }
+
+    // 分析実行
+    const result = analyzeWord(word, rules, includeScoring);
+    return { result };
+
+  } catch (error) {
+    if (error instanceof AnalysisError) {
+      return { error };
+    }
+    
+    // 予期しないエラーをAnalysisErrorでラップ
+    const analysisError = new AnalysisError(
+      'システムエラーが発生しました。しばらく時間をおいて再度お試しください。',
+      'SYSTEM_ERROR',
+      { originalError: error.message }
+    );
+    
+    return { error: analysisError };
+  }
+}
+
+// フォールバック分析（エラー時の簡易分析）
+export function fallbackAnalysis(text: string): AnalysisResult {
+  const normalizedText = text.trim();
+  const length = normalizedText.length;
+  
+  // 基本的な長さベースの分析
+  const lengthAnalysis = length <= 2 ? '短い' : length <= 4 ? '中程度' : '長い';
+  
+  // 簡単な音の特徴分析
+  const hasHardSounds = /[かきくけこがぎぐげごたちつてとだぢづでどぱぴぷぺぽばびぶべぼ]/.test(normalizedText);
+  const hasSoftSounds = /[なにぬねのまみむめもやゆよらりるれろわをん]/.test(normalizedText);
+  const hasBrightSounds = /[あいえ]/.test(normalizedText);
+  
+  const impressions: string[] = [];
+  if (hasHardSounds) impressions.push('硬い');
+  if (hasSoftSounds) impressions.push('柔らかい');
+  if (hasBrightSounds) impressions.push('明るい');
+  
+  const summary = impressions.length > 0 
+    ? `この言葉は${impressions.join('、')}印象で、${lengthAnalysis}響きを持っています。`
+    : `この言葉は${lengthAnalysis}響きを持っています。`;
+
+  return {
+    summary,
+    details: {
+      length: [lengthAnalysis],
+      impression: impressions,
+      fallback: ['簡易分析モード']
+    }
+  };
+}
+
+// ユーザーフレンドリーなエラーメッセージ変換
+export function getUserFriendlyErrorMessage(error: AnalysisError): string {
+  const messages: Record<string, string> = {
+    'INVALID_INPUT': '入力内容に問題があります。ひらがな・カタカナで入力してください。',
+    'INVALID_RULES': 'システムの設定ファイルに問題があります。ページを再読み込みしてください。',
+    'SCORING_ERROR': 'スコア計算中にエラーが発生しました。基本分析のみ表示されます。',
+    'PERFORMANCE_ERROR': '処理に時間がかかりすぎています。短いテキストで再度お試しください。',
+    'CACHE_ERROR': 'キャッシュの問題が発生しました。ページを再読み込みしてください。',
+    'SYSTEM_ERROR': 'システムエラーが発生しました。しばらく時間をおいて再度お試しください。'
+  };
+
+  return messages[error.code] || error.message || '不明なエラーが発生しました。';
+}
+
+// 詳細なログ機能
+export function logAnalysisEvent(eventType: string, data?: any): void {
+  if (typeof console !== 'undefined') {
+    const timestamp = new Date().toISOString();
+    const logData = {
+      timestamp,
+      eventType,
+      data,
+      cacheStats: getCacheStats()
+    };
+    
+    console.log(`[Analysis] ${eventType}:`, logData);
+  }
+}
+
+// システム状態診断
+export function systemDiagnostics(): {
+  status: 'healthy' | 'warning' | 'error';
+  details: Record<string, any>;
+} {
+  const details: Record<string, any> = {};
+  let status: 'healthy' | 'warning' | 'error' = 'healthy';
+
+  // パフォーマンス確認
+  const start = performance.now();
+  // 軽い計算を実行
+  for (let i = 0; i < 1000; i++) {
+    Math.random() * Math.random();
+  }
+  const responseTime = performance.now() - start;
+  details.responseTime = `${responseTime.toFixed(2)}ms`;
+
+  if (responseTime > 50) {
+    status = 'warning';
+    details.performance = 'Slow response detected';
+  }
+
+  // メモリ使用量確認
+  if (typeof performance !== 'undefined' && performance.memory) {
+    const memoryInfo = performance.memory;
+    details.memory = {
+      used: `${(memoryInfo.usedJSHeapSize / 1024 / 1024).toFixed(2)}MB`,
+      total: `${(memoryInfo.totalJSHeapSize / 1024 / 1024).toFixed(2)}MB`,
+      limit: `${(memoryInfo.jsHeapSizeLimit / 1024 / 1024).toFixed(2)}MB`
+    };
+
+    if (memoryInfo.usedJSHeapSize / memoryInfo.jsHeapSizeLimit > 0.8) {
+      status = 'warning';
+      details.memoryWarning = 'High memory usage detected';
+    }
+  }
+
+  // キャッシュ状態確認
+  const cacheStats = getCacheStats();
+  details.cache = cacheStats;
+
+  if (cacheStats.phoneme > 800 || cacheStats.scoring > 400) {
+    details.cacheWarning = 'Cache approaching capacity';
+  }
+
+  return { status, details };
+}
+// スコア計算エンジン
+export function calculateScoring(text: string, rules: ExtendedRules): ScoringResult {
+  const startTime = performance.now();
+  
+  if (!rules.scoring) {
+    throw new Error('Scoring rules not found');
+  }
+
+  // 正規化されたテキストを使用
+  const normalizedText = memoizedNormalizeText(text);
+  const phonemeAnalysis = memoizedAnalyzePhonemes(normalizedText, rules);
+  
+  const categories = ['hardness', 'softness', 'brightness', 'heaviness', 'sharpness'];
+  const categoryScores: CategoryScore[] = [];
+  
+  // 各カテゴリのスコア計算
+  for (const category of categories) {
+    const categoryScore = calculateCategoryScore(normalizedText, phonemeAnalysis, rules, category);
+    categoryScores.push(categoryScore);
+  }
+  
+  // 全体スコア計算
+  const totalScore = categoryScores.reduce((sum, cat) => sum + cat.score, 0);
+  const maxPossibleScore = categoryScores.reduce((sum, cat) => sum + cat.maxScore, 0);
+  const normalizedScore = normalizeScore(totalScore, maxPossibleScore);
+  
+  // 信頼度計算（各カテゴリの信頼度の平均）
+  const confidence = categoryScores.reduce((sum, cat) => sum + cat.confidence, 0) / categoryScores.length;
+  
+  // 詳細内訳
+  const breakdown: Record<string, number> = {};
+  categoryScores.forEach(cat => {
+    breakdown[cat.category] = cat.score / cat.maxScore;
+  });
+  
+  const endTime = performance.now();
+  const processingTime = endTime - startTime;
+  
+  // 500ms以内保証のチェック
+  if (processingTime > 500) {
+    console.warn(`Scoring calculation took ${processingTime}ms, exceeding 500ms target`);
+  }
+  
+  return {
+    totalScore,
+    maxPossibleScore,
+    normalizedScore,
+    categoryScores,
+    confidence,
+    breakdown
+  };
+}
+
+export function calculateCategoryScore(
+  text: string, 
+  phonemeAnalysis: PhonemeAnalysis, 
+  rules: ExtendedRules, 
+  category: string
+): CategoryScore {
+  if (!rules.scoring) {
+    throw new Error('Scoring rules not found');
+  }
+  
+  let totalScore = 0;
+  let maxScore = 0;
+  let weightedConfidence = 0;
+  let totalWeight = 0;
+  const appliedRules: string[] = [];
+  
+  // 子音のスコア計算
+  for (const [phoneme, impressions] of Object.entries(phonemeAnalysis.consonants)) {
+    const scoringData = rules.scoring.phoneme.consonants[phoneme]?.[category];
+    if (scoringData) {
+      const count = impressions.length;
+      totalScore += scoringData.score * scoringData.weight * count;
+      maxScore += scoringData.weight * count;
+      weightedConfidence += scoringData.weight * count;
+      totalWeight += scoringData.weight * count;
+      appliedRules.push(`consonant-${phoneme}`);
+    }
+  }
+  
+  // 母音のスコア計算
+  for (const [phoneme, impressions] of Object.entries(phonemeAnalysis.vowels)) {
+    const scoringData = rules.scoring.phoneme.vowels[phoneme]?.[category];
+    if (scoringData) {
+      const count = impressions.length;
+      totalScore += scoringData.score * scoringData.weight * count;
+      maxScore += scoringData.weight * count;
+      weightedConfidence += scoringData.weight * count;
+      totalWeight += scoringData.weight * count;
+      appliedRules.push(`vowel-${phoneme}`);
+    }
+  }
+  
+  // 構造的特徴のスコア計算
+  const structuralScore = calculateStructuralScore(text, rules, category);
+  totalScore += structuralScore.score;
+  maxScore += structuralScore.maxScore;
+  weightedConfidence += structuralScore.confidence;
+  totalWeight += structuralScore.weight;
+  appliedRules.push(...structuralScore.appliedRules);
+  
+  // 信頼度計算
+  const confidence = totalWeight > 0 ? weightedConfidence / totalWeight : 0;
+  
+  return {
+    category,
+    score: totalScore,
+    maxScore: Math.max(maxScore, 1), // 0除算防止
+    confidence: Math.min(confidence, 1), // 1.0以下に制限
+    appliedRules
+  };
+}
+
+function calculateStructuralScore(
+  text: string, 
+  rules: ExtendedRules, 
+  category: string
+): { score: number; maxScore: number; confidence: number; weight: number; appliedRules: string[] } {
+  if (!rules.scoring?.structure) {
+    return { score: 0, maxScore: 0, confidence: 0, weight: 0, appliedRules: [] };
+  }
+  
+  let totalScore = 0;
+  let maxScore = 0;
+  let weightedConfidence = 0;
+  let totalWeight = 0;
+  const appliedRules: string[] = [];
+  
+  // 繰り返し構造の分析
+  const hasDoublePattern = /(.)\1/.test(text);
+  const hasTriplePattern = /(.)\1\1/.test(text);
+  
+  if (hasTriplePattern) {
+    const scoringData = rules.scoring.structure.repetition.triple_or_more[category];
+    if (scoringData) {
+      totalScore += scoringData.score * scoringData.weight;
+      maxScore += scoringData.weight;
+      weightedConfidence += scoringData.weight;
+      totalWeight += scoringData.weight;
+      appliedRules.push('repetition-triple');
+    }
+  } else if (hasDoublePattern) {
+    const scoringData = rules.scoring.structure.repetition.double[category];
+    if (scoringData) {
+      totalScore += scoringData.score * scoringData.weight;
+      maxScore += scoringData.weight;
+      weightedConfidence += scoringData.weight;
+      totalWeight += scoringData.weight;
+      appliedRules.push('repetition-double');
+    }
+  }
+  
+  // 語尾の分析
+  const lastChar = text.slice(-1);
+  if ('あいうえお'.includes(lastChar)) {
+    const scoringData = rules.scoring.structure.ending.vowel[category];
+    if (scoringData) {
+      totalScore += scoringData.score * scoringData.weight;
+      maxScore += scoringData.weight;
+      weightedConfidence += scoringData.weight;
+      totalWeight += scoringData.weight;
+      appliedRules.push('ending-vowel');
+    }
+  } else if (lastChar === 'ん') {
+    const scoringData = rules.scoring.structure.ending.n[category];
+    if (scoringData) {
+      totalScore += scoringData.score * scoringData.weight;
+      maxScore += scoringData.weight;
+      weightedConfidence += scoringData.weight;
+      totalWeight += scoringData.weight;
+      appliedRules.push('ending-n');
+    }
+  }
+  
+  // 長さの分析
+  let lengthCategory: string;
+  if (text.length <= 2) {
+    lengthCategory = 'short';
+  } else if (text.length <= 4) {
+    lengthCategory = 'medium';
+  } else {
+    lengthCategory = 'long';
+  }
+  
+  const lengthScoringData = rules.scoring.structure.length[lengthCategory]?.[category];
+  if (lengthScoringData) {
+    totalScore += lengthScoringData.score * lengthScoringData.weight;
+    maxScore += lengthScoringData.weight;
+    weightedConfidence += lengthScoringData.weight;
+    totalWeight += lengthScoringData.weight;
+    appliedRules.push(`length-${lengthCategory}`);
+  }
+  
+  const confidence = totalWeight > 0 ? weightedConfidence / totalWeight : 0;
+  
+  return {
+    score: totalScore,
+    maxScore,
+    confidence,
+    weight: totalWeight,
+    appliedRules
+  };
+}
+
+export function normalizeScore(score: number, maxScore: number): number {
+  if (maxScore === 0) return 0;
+  return Math.max(0, Math.min(1, score / maxScore));
+}
+
+export function calculateOverallScore(categoryScores: CategoryScore[]): number {
+  if (categoryScores.length === 0) return 0;
+  
+  const weightedSum = categoryScores.reduce((sum, cat) => {
+    return sum + (cat.score / cat.maxScore) * cat.confidence;
+  }, 0);
+  
+  const totalWeight = categoryScores.reduce((sum, cat) => sum + cat.confidence, 0);
+  
+  return totalWeight > 0 ? weightedSum / totalWeight : 0;
+}
+
+export function analyzeWord(
+  word: string, 
+  rules: Rules | ExtendedRules, 
+  includeScoring: boolean = false
+): AnalysisResult | ExtendedAnalysisResult {
+  return measurePerformance(() => {
+    // 正規化されたテキストを使用
+    const normalizedWord = memoizedNormalizeText(word);
+    
+    const details: Record<string, string[]> = {
+      start: [],
+      end: [],
+      length: [],
+      repetition: []
+    };
+
+    if (!normalizedWord) {
+      // 空のテキストの場合はデフォルト結果を返す
+      const baseResult: AnalysisResult = {
+        summary: "分析対象のテキストがありません。",
+        details
+      };
+      return baseResult;
+    }
+
+    const startChar = normalizedWord[0];
+    const endChar = normalizedWord[normalizedWord.length - 1];
+    const startSymbol = mapping[startChar];
+    const endSymbol = mapping[endChar];
+
+    // 開始音
+    if (rules.start.consonants[startSymbol]) details.start.push(...rules.start.consonants[startSymbol]);
+    if (rules.start.vowels[startSymbol]) details.start.push(...rules.start.vowels[startSymbol]);
+
+    // 終了音
+    if (rules.structure.ending[endSymbol]) details.end.push(...rules.structure.ending[endSymbol]);
+
+    // 長さ
+    if (normalizedWord.length <= 2) details.length.push(...rules.structure.length.short);
+    else if (normalizedWord.length <= 4) details.length.push(...rules.structure.length.medium);
+    else details.length.push(...rules.structure.length.long);
+
+    // 繰り返し
+    const unique = new Set(normalizedWord.split(""));
+    if (unique.size <= normalizedWord.length / 2) details.repetition.push(...rules.structure.repetition.double);
+
+    // 総合コメント生成
+    const summaryParts: string[] = [];
+    for (const [category, words] of Object.entries(details)) {
+      if (words.length > 0) {
+        const sample = words.slice(0, 2).join("、");
+        summaryParts.push(`${category}は${sample}の印象があります`);
+      }
+    }
+    const summary = summaryParts.join("。");
+
+    const baseResult: AnalysisResult = { summary, details };
+
+    // スコアリング機能が要求され、ExtendedRulesが提供されている場合
+    if (includeScoring && 'scoring' in rules && rules.scoring) {
+      try {
+        const scoringResult = memoizedCalculateScoring(normalizedWord, rules as ExtendedRules);
+        const confidence = scoringResult.confidence;
+        
+        const extendedResult: ExtendedAnalysisResult = {
+          ...baseResult,
+          scoring: scoringResult,
+          confidence,
+          metadata: {
+            analysisVersion: '2.0.0',
+            timestamp: new Date().toISOString(),
+            rulesVersion: '1.0.0'
+          }
+        };
+        
+        return extendedResult;
+      } catch (error) {
+        console.warn('Scoring calculation failed:', error);
+        // スコアリングに失敗した場合は基本結果を返す
+        return baseResult;
+      }
+    }
+
+    return baseResult;
+  }, `analyzeWord(${word})`);
 }
 
 /**
