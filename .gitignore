@@ -1,0 +1,47 @@
+# Node
+node_modules
+pnpm-lock.yaml
+yarn.lock
+package-lock.json
+
+# SvelteKit
+.svelte-kit
+build
+dist
+
+# Docusaurus
+.docusaurus
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# OS / Editor
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+*.orig
+.vscode/
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# Tests
+/coverage
+.nyc_output
