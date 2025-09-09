@@ -6,7 +6,7 @@
 
 ## To Do
 
-- [-] 2.1 音素分析エンジン実装
+- [x] 2.1 音素分析エンジン実装
   - File: src/analyzer.ts
   - analyzePhonemes関数の実装
   - ひらがな→ローマ字変換と音素分解
@@ -15,7 +15,7 @@
   - _Leverage: 既存のtoRomaji関数、rules.json構造_
   - _Requirements: 2.1, 2.2_
 
-- [ ] 2.2 印象スコア計算システム拡張
+- [x] 2.2 印象スコア計算システム拡張
   - File: src/analyzer.ts
   - 5軸印象システム（bright/heavy/soft/sharp/light）
   - computeImpressionScores関数拡張
@@ -24,7 +24,7 @@
   - _Leverage: 既存のcomputeImpressionScores関数_
   - _Requirements: 2.3, 2.4_
 
-- [ ] 3.1 レーダーチャートコンポーネント作成
+- [x] 3.1 レーダーチャートコンポーネント作成
   - File: src/lib/RadarChart.svelte
   - SVGベース5軸レーダーチャート実装
   - レスポンシブ対応
@@ -33,7 +33,7 @@
   - _Leverage: Svelte reactivity, SVG描画パターン_
   - _Requirements: 3.1, 3.2, 3.4_
 
-- [ ] 1.1 入力コンポーネントとリアルタイム処理
+- [x] 1.1 入力コンポーネントとリアルタイム処理
   - File: src/lib/TextInput.svelte
   - TextInput.svelteコンポーネント作成
   - ひらがな・カタカナフィルタリング
@@ -42,7 +42,7 @@
   - _Leverage: Svelteのbind:value パターン_
   - _Requirements: 1.1, 1.2, 1.3_
 
-- [ ] 5.1 メインUIコンポーネント統合
+- [x] 5.1 メインUIコンポーネント統合
   - File: src/App.svelte
   - App.svelte統合とレスポンシブ対応
   - CSS Grid/Flexboxレイアウト実装
@@ -51,7 +51,7 @@
   - _Leverage: 既存のApp.svelte構造_
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 4.1 印象コメント生成機能
+- [x] 4.1 印象コメント生成機能
   - File: src/analyzer.ts
   - 自然言語コメント生成ロジック実装
   - 特徴的な印象軸の強調説明
@@ -60,7 +60,7 @@
   - _Leverage: 既存のgenerateImpressionComment関数_
   - _Requirements: 4.1, 4.2, 4.3, 4.4_
 
-- [ ] 1.4 エラーハンドリングとUX改善
+- [x] 1.4 エラーハンドリングとUX改善
   - File: src/App.svelte, src/analyzer.ts
   - 包括的エラーハンドリング実装
   - ユーザーフレンドリーなエラーメッセージ
@@ -69,7 +69,7 @@
   - _Leverage: 既存のエラー処理パターン_
   - _Requirements: 1.4_
 
-- [ ] 2.5 rules.jsonデータ拡張
+- [x] 2.5 rules.jsonデータ拡張
   - File: public/rules.json
   - 5軸対応音象徴データ拡張
   - データ検証機能追加

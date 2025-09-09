@@ -1,107 +1,683 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { Rules, AnalysisResult } from "./analyzer";
-  import { analyzeWord, computeImpressionScores, generateImpressionComment } from "./analyzer";
+  import type { Rules, SoundAnalysisResult } from "./analyzer";
+  import { analyzeSound } from "./analyzer";
+  import TextInput from "./lib/TextInput.svelte";
+  import RadarChart from "./lib/RadarChart.svelte";
 
   let rules: Rules | null = null;
   let input = "";
-  let result: AnalysisResult | null = null;
-  let axes = { bright: 0, heavy: 0, soft: 0 };
-  let impressionComment = "";
+  let analysisResult: SoundAnalysisResult | null = null;
+  let isAnalyzing = false;
+  let errorMessage = "";
 
   onMount(async () => {
-    const res = await fetch("/rules.json");
-    rules = await res.json();
+    try {
+      const res = await fetch("/rules.json");
+      if (!res.ok) throw new Error("ルールファイルの読み込みに失敗しました");
+      rules = await res.json();
+    } catch (error) {
+      console.error("Failed to load rules:", error);
+      errorMessage = "ルールファイルの読み込みに失敗しました。ページを再読み込みしてください。";
+    }
   });
 
-  function handleAnalyze() {
-    if (!rules || input.trim() === "") return;
-    result = analyzeWord(input.trim(), rules);
-    axes = computeImpressionScores(result.details);
-    impressionComment = generateImpressionComment(axes);
+  async function handleAnalyze(text: string) {
+    if (!rules || !text.trim()) return;
+    
+    isAnalyzing = true;
+    errorMessage = "";
+    
+    try {
+      // 少し遅延を追加してリアルタイム感を演出
+      await new Promise(resolve => setTimeout(resolve, 150));
+      analysisResult = analyzeSound(text.trim(), rules);
+    } catch (error) {
+      console.error("Analysis failed:", error);
+      errorMessage = "分析中にエラーが発生しました。入力を確認してください。";
+      analysisResult = null;
+    } finally {
+      isAnalyzing = false;
+    }
   }
 
-  // レーダーチャート用座標計算
-  function radarCoordinates(score: number, index: number, max = 5) {
-    const angle = (Math.PI * 2 / 3) * index - Math.PI / 2; // 3軸
-    const radius = (score / max) * 60;
-    return [100 + radius * Math.cos(angle), 100 + radius * Math.sin(angle)];
+  function handleInputChange(event: CustomEvent<string>) {
+    input = event.detail;
+  }
+
+  function handleAnalyzeEvent(event: CustomEvent<string>) {
+    handleAnalyze(event.detail);
   }
 </script>
 
-<main class="p-6 max-w-lg mx-auto font-sans">
-  <h1 class="text-2xl font-bold mb-4 text-center">音象徴 診断アプリ（印象軸レーダー）</h1>
+<div class="app-container">
+  <!-- Header -->
+  <header class="app-header">
+    <h1 class="app-title">音象徴分析アプリ</h1>
+    <p class="app-subtitle">ひらがな・カタカナの音の印象を5軸で分析</p>
+  </header>
 
-  <div class="flex gap-2 mb-4">
-    <input
-      type="text"
-      bind:value={input}
-      placeholder="ひらがなで入力してください"
-      class="flex-1 border p-2 rounded"
-    />
-    <button
-      on:click={handleAnalyze}
-      class="px-4 py-2 bg-blue-500 text-white rounded shadow hover:bg-blue-600 transition-colors"
-    >
-      診断
-    </button>
-  </div>
-
-  {#if result}
-    <!-- 総合コメント -->
-    <div class="p-4 mb-4 rounded shadow bg-gradient-to-r from-pink-200 via-purple-200 to-blue-200 animate-fade-in">
-      <h2 class="text-xl font-semibold mb-2">総合診断コメント</h2>
-      <p>{impressionComment}</p>
-    </div>
-
-    <!-- レーダーチャート -->
-    <div class="p-4 rounded shadow bg-white animate-fade-in mb-4">
-      <h2 class="text-lg font-semibold mb-2">印象軸レーダーチャート</h2>
-      <svg width="200" height="200">
-        <!-- 軸線 -->
-        <line x1="100" y1="100" x2="100" y2="40" stroke="#ccc" />
-        <line x1="100" y1="100" x2="160" y2="160" stroke="#ccc" />
-        <line x1="100" y1="100" x2="40" y2="160" stroke="#ccc" />
-
-        <!-- レーダー多角形 -->
-        <polygon
-          points={Object.values(axes)
-            .map((score, i) => radarCoordinates(score, i).join(","))
-            .join(" ")}
-          fill="rgba(100,149,237,0.5)"
-          stroke="#6495ED"
-          stroke-width="2"
-        />
-
-        <!-- ラベル -->
-        <text x="100" y="30" text-anchor="middle" font-size="12" fill="#333">明るさ</text>
-        <text x="170" y="170" text-anchor="middle" font-size="12" fill="#333">重さ</text>
-        <text x="30" y="170" text-anchor="middle" font-size="12" fill="#333">柔らかさ</text>
-      </svg>
-    </div>
-
-    <!-- 詳細スコアタグ -->
-    <div class="p-4 rounded shadow bg-gray-50 animate-fade-in">
-      <h2 class="text-lg font-semibold mb-2">詳細スコア（タグ表示）</h2>
-      {#each Object.entries(result.details) as [category, words]}
-        <div class="mb-2">
-          <strong class="block mb-1">{category}</strong>
-          <div class="flex flex-wrap gap-2">
-            {#each words as word}
-              <span class="px-2 py-1 rounded text-sm font-medium bg-blue-100">{word}</span>
-            {/each}
-          </div>
-        </div>
-      {/each}
+  <!-- Error Message -->
+  {#if errorMessage}
+    <div class="error-message">
+      <p>{errorMessage}</p>
     </div>
   {/if}
-</main>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Input Section -->
+    <section class="input-section">
+      <TextInput
+        bind:value={input}
+        on:input={handleInputChange}
+        on:analyze={handleAnalyzeEvent}
+        placeholder="ひらがな・カタカナを入力してください"
+        maxLength={20}
+      />
+    </section>
+
+    <!-- Loading State -->
+    {#if isAnalyzing}
+      <div class="loading-state">
+        <div class="loading-spinner"></div>
+        <p>分析中...</p>
+      </div>
+    {/if}
+
+    <!-- Results Section -->
+    {#if analysisResult && !isAnalyzing}
+      <section class="results-section">
+        <!-- Summary Comment -->
+        <div class="summary-card">
+          <h2>総合印象</h2>
+          <p class="summary-text">{analysisResult.summary}</p>
+          <div class="confidence-indicator">
+            <span class="confidence-label">信頼度:</span>
+            <div class="confidence-bar">
+              <div class="confidence-fill" style="width: {analysisResult.confidence * 100}%"></div>
+            </div>
+            <span class="confidence-value">{Math.round(analysisResult.confidence * 100)}%</span>
+          </div>
+        </div>
+
+        <!-- Radar Chart -->
+        <div class="chart-card">
+          <h2>印象レーダーチャート</h2>
+          <div class="chart-container">
+            <RadarChart 
+              data={analysisResult.impressionScores}
+              confidence={analysisResult.confidence}
+              size={Math.min(300, window.innerWidth - 80)}
+            />
+          </div>
+        </div>
+
+        <!-- Details -->
+        <div class="details-card">
+          <h2>詳細分析</h2>
+          
+          <!-- Phoneme Analysis -->
+          {#if analysisResult.phonemeAnalysis}
+            <div class="analysis-section">
+              <h3>音素分析</h3>
+              
+              {#if Object.keys(analysisResult.phonemeAnalysis.consonants).length > 0}
+                <div class="phoneme-category">
+                  <h4>子音</h4>
+                  <div class="tag-container">
+                    {#each Object.entries(analysisResult.phonemeAnalysis.consonants) as [phoneme, impressions]}
+                      <div class="phoneme-group">
+                        <span class="phoneme-label">{phoneme}</span>
+                        {#each impressions as impression}
+                          <span class="impression-tag consonant">{impression}</span>
+                        {/each}
+                      </div>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+
+              {#if Object.keys(analysisResult.phonemeAnalysis.vowels).length > 0}
+                <div class="phoneme-category">
+                  <h4>母音</h4>
+                  <div class="tag-container">
+                    {#each Object.entries(analysisResult.phonemeAnalysis.vowels) as [phoneme, impressions]}
+                      <div class="phoneme-group">
+                        <span class="phoneme-label">{phoneme}</span>
+                        {#each impressions as impression}
+                          <span class="impression-tag vowel">{impression}</span>
+                        {/each}
+                      </div>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+
+              {#if Object.keys(analysisResult.phonemeAnalysis.special).length > 0}
+                <div class="phoneme-category">
+                  <h4>特殊音</h4>
+                  <div class="tag-container">
+                    {#each Object.entries(analysisResult.phonemeAnalysis.special) as [phoneme, impressions]}
+                      <div class="phoneme-group">
+                        <span class="phoneme-label">{phoneme}</span>
+                        {#each impressions as impression}
+                          <span class="impression-tag special">{impression}</span>
+                        {/each}
+                      </div>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+            </div>
+          {/if}
+
+          <!-- Structure Analysis -->
+          {#if analysisResult.details && Object.keys(analysisResult.details).length > 0}
+            <div class="analysis-section">
+              <h3>構造分析</h3>
+              <div class="tag-container">
+                {#each Object.entries(analysisResult.details) as [category, words]}
+                  {#if words.length > 0}
+                    <div class="structure-group">
+                      <span class="category-label">{category}</span>
+                      {#each words as word}
+                        <span class="impression-tag structure">{word}</span>
+                      {/each}
+                    </div>
+                  {/if}
+                {/each}
+              </div>
+            </div>
+          {/if}
+        </div>
+      </section>
+    {/if}
+
+    <!-- Welcome Message -->
+    {#if !analysisResult && !isAnalyzing && !input}
+      <div class="welcome-message">
+        <h2>音象徴分析へようこそ</h2>
+        <p>ひらがな・カタカナで言葉を入力すると、その音の印象を5つの軸で分析します。</p>
+        <ul class="feature-list">
+          <li>✨ <strong>明るさ</strong> - 音の明暗を測定</li>
+          <li>🏋️ <strong>重厚さ</strong> - 音の重みを測定</li>
+          <li>🪶 <strong>柔らかさ</strong> - 音の質感を測定</li>
+          <li>⚡ <strong>鋭さ</strong> - 音の切れ味を測定</li>
+          <li>🎈 <strong>軽やかさ</strong> - 音の軽快さを測定</li>
+        </ul>
+      </div>
+    {/if}
+  </main>
+</div>
 
 <style>
-  body { font-family: sans-serif; }
-  .animate-fade-in { animation: fadeIn 0.5s ease forwards; }
+  /* Global Styles */
+  :global(body) {
+    margin: 0;
+    font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, system-ui, -apple-system, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+  }
+
+  /* App Container */
+  .app-container {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+    gap: 24px;
+  }
+
+  /* Header */
+  .app-header {
+    text-align: center;
+    color: white;
+    margin-bottom: 20px;
+  }
+
+  .app-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin: 0 0 8px 0;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+  }
+
+  .app-subtitle {
+    font-size: 1.1rem;
+    margin: 0;
+    opacity: 0.9;
+    font-weight: 300;
+  }
+
+  /* Error Message */
+  .error-message {
+    background: #fee2e2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 16px;
+    color: #dc2626;
+    text-align: center;
+    animation: fadeIn 0.3s ease;
+  }
+
+  /* Main Content */
+  .main-content {
+    display: grid;
+    gap: 24px;
+    flex: 1;
+  }
+
+  .input-section {
+    display: flex;
+    justify-content: center;
+  }
+
+  /* Loading State */
+  .loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 40px;
+    color: white;
+    text-align: center;
+  }
+
+  .loading-spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid rgba(255, 255, 255, 0.3);
+    border-top: 4px solid white;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+
+  /* Results Section */
+  .results-section {
+    display: grid;
+    gap: 24px;
+    animation: fadeIn 0.5s ease;
+  }
+
+  /* Card Styles */
+  .summary-card,
+  .chart-card,
+  .details-card {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+
+  .summary-card {
+    background: linear-gradient(135deg, #fff8e1 0%, #e8f5e8 100%);
+  }
+
+  .summary-card h2,
+  .chart-card h2,
+  .details-card h2 {
+    margin: 0 0 16px 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #374151;
+  }
+
+  .summary-text {
+    font-size: 1.1rem;
+    line-height: 1.6;
+    color: #4b5563;
+    margin: 0 0 16px 0;
+  }
+
+  /* Confidence Indicator */
+  .confidence-indicator {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .confidence-label {
+    font-weight: 500;
+    color: #6b7280;
+    white-space: nowrap;
+  }
+
+  .confidence-bar {
+    flex: 1;
+    height: 6px;
+    background: #e5e7eb;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .confidence-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #f59e0b 0%, #10b981 50%, #059669 100%);
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+
+  .confidence-value {
+    font-weight: 600;
+    color: #059669;
+    white-space: nowrap;
+  }
+
+  /* Chart Container */
+  .chart-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px 0;
+  }
+
+  /* Details Styles */
+  .analysis-section {
+    margin-bottom: 24px;
+  }
+
+  .analysis-section h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #374151;
+    margin: 0 0 12px 0;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #e5e7eb;
+  }
+
+  .phoneme-category,
+  .structure-group {
+    margin-bottom: 16px;
+  }
+
+  .phoneme-category h4 {
+    font-size: 1rem;
+    font-weight: 500;
+    color: #6b7280;
+    margin: 0 0 8px 0;
+  }
+
+  .tag-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .phoneme-group,
+  .structure-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .phoneme-label,
+  .category-label {
+    background: #f3f4f6;
+    color: #374151;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border: 1px solid #d1d5db;
+  }
+
+  .impression-tag {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    border: 1px solid transparent;
+  }
+
+  .impression-tag.consonant {
+    background: #dbeafe;
+    color: #1e40af;
+    border-color: #bfdbfe;
+  }
+
+  .impression-tag.vowel {
+    background: #fef3c7;
+    color: #d97706;
+    border-color: #fde68a;
+  }
+
+  .impression-tag.special {
+    background: #f3e8ff;
+    color: #7c3aed;
+    border-color: #ddd6fe;
+  }
+
+  .impression-tag.structure {
+    background: #ecfdf5;
+    color: #065f46;
+    border-color: #a7f3d0;
+  }
+
+  /* Welcome Message */
+  .welcome-message {
+    background: white;
+    border-radius: 12px;
+    padding: 32px;
+    text-align: center;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    animation: fadeIn 0.5s ease;
+  }
+
+  .welcome-message h2 {
+    font-size: 1.5rem;
+    margin: 0 0 16px 0;
+    color: #374151;
+  }
+
+  .welcome-message p {
+    color: #6b7280;
+    margin: 0 0 24px 0;
+    line-height: 1.6;
+  }
+
+  .feature-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 12px;
+    text-align: left;
+    max-width: 400px;
+    margin: 0 auto;
+  }
+
+  .feature-list li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #4b5563;
+    line-height: 1.4;
+  }
+
+  /* Animations */
   @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* Responsive Design */
+  @media (max-width: 768px) {
+    .app-container {
+      padding: 16px;
+      gap: 20px;
+    }
+
+    .app-title {
+      font-size: 2rem;
+    }
+
+    .app-subtitle {
+      font-size: 1rem;
+    }
+
+    .summary-card,
+    .chart-card,
+    .details-card,
+    .welcome-message {
+      padding: 20px;
+    }
+
+    .tag-container {
+      gap: 6px;
+    }
+
+    .impression-tag {
+      padding: 3px 8px;
+      font-size: 0.75rem;
+    }
+
+    .confidence-indicator {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .confidence-bar {
+      height: 8px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .app-container {
+      padding: 12px;
+    }
+
+    .app-title {
+      font-size: 1.75rem;
+    }
+
+    .summary-card,
+    .chart-card,
+    .details-card,
+    .welcome-message {
+      padding: 16px;
+    }
+
+    .phoneme-group,
+    .structure-group {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+  }
+
+  /* Dark Mode Support */
+  @media (prefers-color-scheme: dark) {
+    :global(body) {
+      background: linear-gradient(135deg, #1e3a8a 0%, #581c87 100%);
+    }
+
+    .summary-card,
+    .chart-card,
+    .details-card,
+    .welcome-message {
+      background: #1f2937;
+      color: #e5e5e5;
+      border-color: #374151;
+    }
+
+    .summary-card {
+      background: linear-gradient(135deg, #374151 0%, #1f2937 100%);
+    }
+
+    .summary-card h2,
+    .chart-card h2,
+    .details-card h2,
+    .welcome-message h2 {
+      color: #f9fafb;
+    }
+
+    .summary-text,
+    .welcome-message p {
+      color: #d1d5db;
+    }
+
+    .analysis-section h3 {
+      color: #f9fafb;
+      border-bottom-color: #374151;
+    }
+
+    .phoneme-category h4 {
+      color: #9ca3af;
+    }
+
+    .phoneme-label,
+    .category-label {
+      background: #374151;
+      color: #e5e5e5;
+      border-color: #4b5563;
+    }
+
+    .impression-tag.consonant {
+      background: #1e3a8a;
+      color: #93c5fd;
+      border-color: #3b82f6;
+    }
+
+    .impression-tag.vowel {
+      background: #92400e;
+      color: #fbbf24;
+      border-color: #f59e0b;
+    }
+
+    .impression-tag.special {
+      background: #581c87;
+      color: #c4b5fd;
+      border-color: #8b5cf6;
+    }
+
+    .impression-tag.structure {
+      background: #064e3b;
+      color: #6ee7b7;
+      border-color: #10b981;
+    }
+
+    .feature-list li {
+      color: #d1d5db;
+    }
+  }
+
+  /* Desktop Layout */
+  @media (min-width: 1024px) {
+    .results-section {
+      grid-template-columns: 1fr 1fr;
+      grid-template-areas: 
+        "summary chart"
+        "details details";
+    }
+
+    .summary-card {
+      grid-area: summary;
+    }
+
+    .chart-card {
+      grid-area: chart;
+    }
+
+    .details-card {
+      grid-area: details;
+    }
   }
 </style>

@@ -46,10 +46,15 @@ export const impressionAxis: Record<string, Record<string, number>> = {
  */
 export function computeImpressionScores(details: Record<string, string[]>) {
   const axes = { bright: 0, heavy: 0, soft: 0, sharp: 0, light: 0 };
+  let totalWords = 0;
+  let matchedWords = 0;
   
+  // 各カテゴリの印象語を集計
   for (const words of Object.values(details)) {
     for (const word of words) {
+      totalWords++;
       if (impressionAxis[word]) {
+        matchedWords++;
         axes.bright += impressionAxis[word].bright || 0;
         axes.heavy += impressionAxis[word].heavy || 0;
         axes.soft += impressionAxis[word].soft || 0;
@@ -58,7 +63,27 @@ export function computeImpressionScores(details: Record<string, string[]>) {
       }
     }
   }
-  return axes;
+
+  // 信頼度を計算（マッチした印象語の割合）
+  const confidence = totalWords > 0 ? matchedWords / totalWords : 0;
+
+  // スコアを正規化（-1.0 〜 1.0の範囲）
+  const maxPossibleScore = matchedWords;
+  const normalizedAxes = {
+    bright: maxPossibleScore > 0 ? axes.bright / maxPossibleScore : 0,
+    heavy: maxPossibleScore > 0 ? axes.heavy / maxPossibleScore : 0,
+    soft: maxPossibleScore > 0 ? axes.soft / maxPossibleScore : 0,
+    sharp: maxPossibleScore > 0 ? axes.sharp / maxPossibleScore : 0,
+    light: maxPossibleScore > 0 ? axes.light / maxPossibleScore : 0
+  };
+
+  return {
+    scores: normalizedAxes,
+    rawScores: axes,
+    confidence: confidence,
+    totalWords: totalWords,
+    matchedWords: matchedWords
+  };
 }
 
 /**
@@ -123,6 +148,7 @@ export interface Rules {
 export interface PhonemeAnalysis {
   consonants: Record<string, string[]>;
   vowels: Record<string, string[]>;
+  special: Record<string, string[]>;
 }
 
 export interface SoundAnalysisResult {
@@ -139,6 +165,8 @@ export interface SoundAnalysisResult {
   confidence: number;
 }
 
+import * as wanakana from 'wanakana';
+
 export interface AnalysisResult {
   summary: string;
   details: Record<string, string[]>;
@@ -149,52 +177,7 @@ export interface AnalysisResult {
  * @param text - 変換対象のひらがな文字列
  * @returns ローマ字文字列
  */
-function toRomaji(text: string): string {
-  const kanaMap: Record<string, string> = {
-    'あ': 'a', 'い': 'i', 'う': 'u', 'え': 'e', 'お': 'o',
-    'か': 'ka', 'き': 'ki', 'く': 'ku', 'け': 'ke', 'こ': 'ko',
-    'が': 'ga', 'ぎ': 'gi', 'ぐ': 'gu', 'げ': 'ge', 'ご': 'go',
-    'さ': 'sa', 'し': 'shi', 'す': 'su', 'せ': 'se', 'そ': 'so',
-    'ざ': 'za', 'じ': 'ji', 'ず': 'zu', 'ぜ': 'ze', 'ぞ': 'zo',
-    'た': 'ta', 'ち': 'chi', 'つ': 'tsu', 'て': 'te', 'と': 'to',
-    'だ': 'da', 'ぢ': 'ji', 'づ': 'zu', 'で': 'de', 'ど': 'do',
-    'な': 'na', 'に': 'ni', 'ぬ': 'nu', 'ね': 'ne', 'の': 'no',
-    'は': 'ha', 'ひ': 'hi', 'ふ': 'fu', 'へ': 'he', 'ほ': 'ho',
-    'ば': 'ba', 'び': 'bi', 'ぶ': 'bu', 'べ': 'be', 'ぼ': 'bo',
-    'ぱ': 'pa', 'ぴ': 'pi', 'ぷ': 'pu', 'ぺ': 'pe', 'ぽ': 'po',
-    'ま': 'ma', 'み': 'mi', 'む': 'mu', 'め': 'me', 'も': 'mo',
-    'や': 'ya', 'ゆ': 'yu', 'よ': 'yo',
-    'ら': 'ra', 'り': 'ri', 'る': 'ru', 'れ': 're', 'ろ': 'ro',
-    'わ': 'wa', 'を': 'o', 'ん': 'n',
-    // 拗音
-    'きゃ': 'kya', 'きゅ': 'kyu', 'きょ': 'kyo',
-    'しゃ': 'sha', 'しゅ': 'shu', 'しょ': 'sho',
-    'ちゃ': 'cha', 'ちゅ': 'chu', 'ちょ': 'cho',
-    'にゃ': 'nya', 'にゅ': 'nyu', 'にょ': 'nyo',
-    'ひゃ': 'hya', 'ひゅ': 'hyu', 'ひょ': 'hyo',
-    'みゃ': 'mya', 'みゅ': 'myu', 'みょ': 'myo',
-    'りゃ': 'rya', 'りゅ': 'ryu', 'りょ': 'ryo',
-    'ぎゃ': 'gya', 'ぎゅ': 'gyu', 'ぎょ': 'gyo',
-    'じゃ': 'ja', 'じゅ': 'ju', 'じょ': 'jo',
-    'びゃ': 'bya', 'びゅ': 'byu', 'びょ': 'byo',
-    'ぴゃ': 'pya', 'ぴゅ': 'pyu', 'ぴょ': 'pyo',
-    'っ': 'っ', 'ー': 'ー'
-  };
-  
-  let romaji = '';
-  for (let i = 0; i < text.length; i++) {
-    // 2文字の拗音をチェック
-    if (i + 1 < text.length && kanaMap[text.substring(i, i + 2)]) {
-      romaji += kanaMap[text.substring(i, i + 2)];
-      i++; // 2文字処理したのでインデックスを進める
-    } else if (kanaMap[text[i]]) {
-      romaji += kanaMap[text[i]];
-    } else {
-      romaji += text[i]; // 対応しない文字はそのまま
-    }
-  }
-  return romaji;
-}
+// 削除: wanakanaライブラリを使用するため、独自のtoRomaji関数は不要
 
 /**
  * 音素分析を実行
@@ -205,16 +188,45 @@ function toRomaji(text: string): string {
 export function analyzePhonemes(text: string, rules: Rules): PhonemeAnalysis {
   const result: PhonemeAnalysis = {
     consonants: {},
-    vowels: {}
+    vowels: {},
+    special: {}
   };
 
-  // ひらがな→ローマ字変換
-  const romaji = toRomaji(text);
+  // wanakanaを使ってローマ字に変換
+  let romaji = wanakana.toRomaji(text);
+  
+  // 長音の処理（直前の母音を繰り返す）
+  let processedRomaji = '';
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === 'ー' && i > 0) {
+      const prevCharRomaji = wanakana.toRomaji(text[i-1]);
+      const lastVowel = prevCharRomaji.slice(-1);
+      if ('aiueo'.includes(lastVowel)) {
+        processedRomaji += lastVowel;
+      } else {
+        processedRomaji += wanakana.toRomaji(text[i]);
+      }
+    } else {
+      processedRomaji += wanakana.toRomaji(text[i]);
+    }
+  }
+  romaji = processedRomaji;
+
+  // 促音の処理（っ -> 後続の子音を重複）
+  romaji = romaji.replace(/っ(.)/g, '$1$1');
+
+  // 特殊文字の分析（元のテキストから）
+  for (const char of text) {
+    if (rules.phoneme.special[char]) {
+      if (!result.special[char]) {
+        result.special[char] = [];
+      }
+      result.special[char].push(...rules.phoneme.special[char]);
+    }
+  }
   
   // 音素に分解して分析
-  for (let i = 0; i < romaji.length; i++) {
-    const char = romaji[i];
-    
+  for (const char of romaji) {
     // 子音の分析
     if (rules.phoneme.consonants[char]) {
       if (!result.consonants[char]) {
@@ -222,9 +234,8 @@ export function analyzePhonemes(text: string, rules: Rules): PhonemeAnalysis {
       }
       result.consonants[char].push(...rules.phoneme.consonants[char]);
     }
-    
     // 母音の分析
-    if (rules.phoneme.vowels[char]) {
+    else if (rules.phoneme.vowels[char]) {
       if (!result.vowels[char]) {
         result.vowels[char] = [];
       }
@@ -306,7 +317,7 @@ export function analyzeSound(text: string, rules: Rules): SoundAnalysisResult {
   const phonemeAnalysis = analyzePhonemes(text, rules);
   
   // 印象スコアを計算（構造分析結果を使用）
-  const baseScores = computeImpressionScores(structureAnalysis.details);
+  const baseScoresResult = computeImpressionScores(structureAnalysis.details);
   
   // 音素分析結果も印象スコアに統合
   const phonemeDetails: Record<string, string[]> = {};
@@ -322,23 +333,26 @@ export function analyzeSound(text: string, rules: Rules): SoundAnalysisResult {
       phonemeDetails.phonemes.push(word);
     }
   }
+  for (const specialWords of Object.values(phonemeAnalysis.special)) {
+    for (const word of specialWords) {
+      if (!phonemeDetails.phonemes) phonemeDetails.phonemes = [];
+      phonemeDetails.phonemes.push(word);
+    }
+  }
   
-  const phonemeScores = computeImpressionScores(phonemeDetails);
+  const phonemeScoresResult = computeImpressionScores(phonemeDetails);
   
   // スコアを統合（5軸対応）
   const impressionScores = {
-    bright: baseScores.bright + phonemeScores.bright,
-    heavy: baseScores.heavy + phonemeScores.heavy,
-    soft: baseScores.soft + phonemeScores.soft,
-    sharp: baseScores.sharp + phonemeScores.sharp,
-    light: baseScores.light + phonemeScores.light
+    bright: baseScoresResult.scores.bright + phonemeScoresResult.scores.bright,
+    heavy: baseScoresResult.scores.heavy + phonemeScoresResult.scores.heavy,
+    soft: baseScoresResult.scores.soft + phonemeScoresResult.scores.soft,
+    sharp: baseScoresResult.scores.sharp + phonemeScoresResult.scores.sharp,
+    light: baseScoresResult.scores.light + phonemeScoresResult.scores.light
   };
   
-  // 信頼度計算（対応ルール数 / 総文字数）
-  const totalChars = text.length;
-  const coveredChars = Object.keys(phonemeAnalysis.consonants).length + 
-                       Object.keys(phonemeAnalysis.vowels).length;
-  const confidence = totalChars > 0 ? Math.min(coveredChars / totalChars, 1.0) : 0;
+  // 信頼度を統合（両方の分析の平均）
+  const confidence = (baseScoresResult.confidence + phonemeScoresResult.confidence) / 2;
   
   // 統合コメント生成
   const enhancedComment = generateImpressionComment(impressionScores);
