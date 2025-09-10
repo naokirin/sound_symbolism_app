@@ -302,7 +302,7 @@
                     {#each Object.entries(analysisResult.phonemeAnalysis.consonants) as [phoneme, impressions]}
                       <div class="phoneme-group">
                         <span class="phoneme-label">{phoneme}</span>
-                        {#each impressions as impression}
+                        {#each [...new Set(impressions)] as impression}
                           <span class="impression-tag consonant">{impression}</span>
                         {/each}
                       </div>
@@ -318,7 +318,7 @@
                     {#each Object.entries(analysisResult.phonemeAnalysis.vowels) as [phoneme, impressions]}
                       <div class="phoneme-group">
                         <span class="phoneme-label">{phoneme}</span>
-                        {#each impressions as impression}
+                        {#each [...new Set(impressions)] as impression}
                           <span class="impression-tag vowel">{impression}</span>
                         {/each}
                       </div>
@@ -334,7 +334,7 @@
                     {#each Object.entries(analysisResult.phonemeAnalysis.special) as [phoneme, impressions]}
                       <div class="phoneme-group">
                         <span class="phoneme-label">{phoneme}</span>
-                        {#each impressions as impression}
+                        {#each [...new Set(impressions)] as impression}
                           <span class="impression-tag special">{impression}</span>
                         {/each}
                       </div>
@@ -354,7 +354,7 @@
                   {#if words.length > 0}
                     <div class="structure-group">
                       <span class="category-label">{category}</span>
-                      {#each words as word}
+                      {#each [...new Set(words)] as word}
                         <span class="impression-tag structure">{word}</span>
                       {/each}
                     </div>

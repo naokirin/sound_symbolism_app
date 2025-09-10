@@ -258,7 +258,7 @@
             <div class="category-expanded" transition:fade={{ duration: 200 }}>
               <h4>適用されたルール</h4>
               <div class="applied-rules-list">
-                {#each category.appliedRules as rule}
+                {#each [...new Set(category.appliedRules)] as rule}
                   <span class="rule-tag">{rule}</span>
                 {/each}
               </div>
