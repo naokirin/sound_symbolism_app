@@ -255,12 +255,6 @@
           <!-- 選択されたカテゴリの詳細表示 -->
           {#if selectedCategory === category.category}
             <div class="category-expanded" transition:fade={{ duration: 200 }}>
-              <h4>適用されたルール</h4>
-              <div class="applied-rules-list">
-                {#each [...new Set(category.appliedRules)] as rule}
-                  <span class="rule-tag">{getRuleLabel(rule)}</span>
-                {/each}
-              </div>
               <div class="score-breakdown">
                 <div class="breakdown-item">
                   <span>実際スコア: {category.score.toFixed(2)}</span>
@@ -295,6 +289,16 @@
           <span class="value"
             >{formatScore(scoringResult.normalizedScore)}%</span
           >
+        </div>
+      </div>
+
+      <!-- 適用されたルール -->
+      <div class="applied-rules-section">
+        <h4>適用されたルール</h4>
+        <div class="applied-rules-list">
+          {#each [...new Set(scoringResult.categoryScores.flatMap(cat => cat.appliedRules))].filter(rule => rule !== undefined && rule !== null && rule !== '') as rule}
+            <span class="rule-tag">{getRuleLabel(rule)}</span>
+          {/each}
         </div>
       </div>
     </div>
@@ -566,6 +570,18 @@
 
   .breakdown-item .value {
     font-weight: 600;
+    color: #2c3e50;
+  }
+
+  .applied-rules-section {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid #ecf0f1;
+  }
+
+  .applied-rules-section h4 {
+    margin: 0 0 12px 0;
+    font-size: 14px;
     color: #2c3e50;
   }
 
