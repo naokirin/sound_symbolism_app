@@ -2,6 +2,7 @@
   import { fade, fly } from 'svelte/transition';
   import type { CategoryScore } from '../analyzer';
   import { getCategoryLabel, getRuleLabel } from './labels';
+  import { onMount } from 'svelte';
 
   export let categoryScore: CategoryScore;
   export let visible: boolean = false;
@@ -10,27 +11,70 @@
   export let containerWidth: number = 0;
   export let containerHeight: number = 0;
 
-  // ツールチップの位置調整
-  $: tooltipX = (() => {
-    const tooltipWidth = 320; // 推定ツールチップ幅
-    const padding = 16;
+  let tooltipElement: HTMLElement;
+  let viewportWidth = 0;
+  let viewportHeight = 0;
+  
+  onMount(() => {
+    const updateViewportSize = () => {
+      viewportWidth = window.innerWidth;
+      viewportHeight = window.innerHeight;
+    };
     
-    // 右端をチェック
-    if (x + tooltipWidth + padding > containerWidth) {
-      return x - tooltipWidth - padding;
+    updateViewportSize();
+    window.addEventListener('resize', updateViewportSize);
+    
+    return () => {
+      window.removeEventListener('resize', updateViewportSize);
+    };
+  });
+
+  // ツールチップの位置調整（ビューポート基準 + 実際のサイズ取得）
+  $: tooltipX = (() => {
+    if (!viewportWidth) return x;
+    
+    // 実際の要素サイズを取得
+    const actualWidth = tooltipElement?.offsetWidth || (viewportWidth <= 480 ? 280 : 320);
+    const padding = 16;
+    const minPadding = 8; // 最小マージン
+    
+    // 画面からはみ出さないよう調整
+    let calculatedX = x + padding;
+    
+    // 右端チェック
+    if (calculatedX + actualWidth + minPadding > viewportWidth) {
+      calculatedX = x - actualWidth - padding;
     }
-    return x + padding;
+    
+    // 左端チェック
+    if (calculatedX < minPadding) {
+      calculatedX = minPadding;
+    }
+    
+    return calculatedX;
   })();
 
   $: tooltipY = (() => {
-    const tooltipHeight = 200; // 推定ツールチップ高さ
-    const padding = 16;
+    if (!viewportHeight) return y;
     
-    // 下端をチェック
-    if (y + tooltipHeight + padding > containerHeight) {
-      return y - tooltipHeight - padding;
+    // 実際の要素サイズを取得
+    const actualHeight = tooltipElement?.offsetHeight || 280; // 最大想定高さ
+    const padding = 16;
+    const minPadding = 8;
+    
+    let calculatedY = y + padding;
+    
+    // 下端チェック
+    if (calculatedY + actualHeight + minPadding > viewportHeight) {
+      calculatedY = y - actualHeight - padding;
     }
-    return y + padding;
+    
+    // 上端チェック
+    if (calculatedY < minPadding) {
+      calculatedY = minPadding;
+    }
+    
+    return calculatedY;
   })();
 
   // ラベル変換は共通ユーティリティ（labels.ts）から import
@@ -91,7 +135,7 @@
     style="left: {tooltipX}px; top: {tooltipY}px;"
     transition:fly="{{ y: 10, duration: 200 }}"
   >
-    <div class="tooltip-content level-{scoreLevel}">
+    <div class="tooltip-content level-{scoreLevel}" bind:this={tooltipElement}>
       <!-- ヘッダー -->
       <div class="tooltip-header">
         <h3 class="category-title">
@@ -431,6 +475,8 @@
       max-width: 280px;
       padding: 12px;
       font-size: 11px;
+      max-height: 70vh;
+      overflow-y: auto;
     }
 
     .category-title {
@@ -445,6 +491,25 @@
 
     .note-text {
       font-size: 9px;
+    }
+  }
+  
+  /* 極小画面対応 */
+  @media (max-width: 360px) {
+    .tooltip-content {
+      min-width: 220px;
+      max-width: 260px;
+      padding: 10px;
+      font-size: 10px;
+    }
+    
+    .category-title {
+      font-size: 12px;
+    }
+    
+    .score-badge {
+      font-size: 10px;
+      padding: 3px 6px;
     }
   }
 </style>
