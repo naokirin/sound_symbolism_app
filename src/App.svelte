@@ -44,7 +44,8 @@
         console.warn("System performance warning:", diagnostics.details);
       }
 
-      const res = await fetch("/rules.json");
+      const rulesPath = "/sound_symbolism/rules.json";
+      const res = await fetch(rulesPath);
       if (!res.ok) throw new Error("ルールファイルの読み込みに失敗しました");
 
       const loadedRules = await res.json();

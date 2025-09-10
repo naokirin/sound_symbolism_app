@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher } from "svelte";
 
-  export let value: string = '';
-  export let placeholder: string = 'テキストを入力してください';
+  export let value: string = "";
+  export let placeholder: string = "テキストを入力してください";
   export let debounceMs: number = 300;
   export let maxLength: number = 50;
   export let onInput: (value: string) => void = () => {};
@@ -12,7 +12,7 @@
 
   let debounceTimer: number;
   let inputElement: HTMLInputElement;
-  let lastAnalyzedValue: string = '';
+  let lastAnalyzedValue: string = "";
 
   // 文字数制限のみ適用（文字種制限なし）
   function filterJapaneseText(text: string): string {
@@ -24,15 +24,15 @@
     const target = event.target as HTMLInputElement;
     const inputValue = target.value;
     const filteredValue = filterJapaneseText(inputValue);
-    
+
     // フィルタリングで値が変わった場合
     if (inputValue !== filteredValue) {
       target.value = filteredValue;
     }
-    
+
     value = filteredValue;
     onInput(value);
-    
+
     // デバウンス処理
     clearTimeout(debounceTimer);
     if (value.trim() && value !== lastAnalyzedValue) {
@@ -46,19 +46,20 @@
   // 貼り付け時の処理
   function handlePaste(event: ClipboardEvent) {
     event.preventDefault();
-    const pastedText = event.clipboardData?.getData('text') || '';
+    const pastedText = event.clipboardData?.getData("text") || "";
     const filtered = filterJapaneseText(pastedText);
-    
+
     // 現在の選択範囲を取得
     const start = inputElement.selectionStart || 0;
     const end = inputElement.selectionEnd || 0;
-    
+
     // 新しい値を構築
-    const newValue = value.substring(0, start) + filtered + value.substring(end);
+    const newValue =
+      value.substring(0, start) + filtered + value.substring(end);
     value = filterJapaneseText(newValue);
-    
+
     onInput(value);
-    
+
     clearTimeout(debounceTimer);
     if (value.trim() && value !== lastAnalyzedValue) {
       debounceTimer = setTimeout(() => {
@@ -70,11 +71,11 @@
 
   // クリア機能
   function clearInput() {
-    value = '';
-    lastAnalyzedValue = '';
+    value = "";
+    lastAnalyzedValue = "";
     clearTimeout(debounceTimer);
     if (inputElement) {
-      inputElement.value = '';
+      inputElement.value = "";
     }
     inputElement?.focus();
     onInput(value);
@@ -82,20 +83,21 @@
 
   // バリデーション
   $: isValid = value.length > 0;
-  $: hasNonJapanese = value.length > 0 && !/^[ぁ-んァ-ヴーゃゅょっ\s]*$/.test(value);
+  $: hasNonJapanese =
+    value.length > 0 && !/^[ぁ-んァ-ヴーゃゅょっ\s]*$/.test(value);
   $: charCount = value.length;
   $: remainingChars = maxLength - charCount;
 
   // サンプルテキスト
-  const sampleTexts = ['さくら', 'つばめ', 'かぜ', 'ひかり', 'みどり', 'そら'];
-  
+  const sampleTexts = ["さくら", "つばめ", "かぜ", "ひかり", "みどり", "そら"];
+
   function insertSample(sample: string) {
     value = sample;
     if (inputElement) {
       inputElement.value = sample;
     }
     onInput(value);
-    
+
     clearTimeout(debounceTimer);
     if (value !== lastAnalyzedValue) {
       lastAnalyzedValue = value;
@@ -108,7 +110,7 @@
   <div class="input-wrapper">
     <input
       bind:this={inputElement}
-      value={value}
+      {value}
       type="text"
       class="text-input"
       class:valid={isValid}
@@ -120,7 +122,7 @@
       autocomplete="off"
       spellcheck="false"
     />
-    
+
     {#if value}
       <button
         type="button"
@@ -137,7 +139,7 @@
     <div class="char-counter" class:warning={remainingChars <= 10}>
       {charCount} / {maxLength}
     </div>
-    
+
     {#if hasNonJapanese}
       <div class="validation-message">
         ひらがな、カタカナ以外が入力されています
@@ -193,7 +195,8 @@
     border: 2px solid #e5e7eb;
     border-radius: 8px;
     transition: all 0.2s ease;
-    font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo,
+      sans-serif;
     background: white;
   }
 
@@ -242,7 +245,7 @@
   }
 
   .char-counter {
-    color: #6b7280;
+    color: white;
   }
 
   .char-counter.warning {
@@ -265,7 +268,7 @@
 
   .sample-label {
     font-size: 14px;
-    color: #6b7280;
+    color: white;
     font-weight: 500;
   }
 
@@ -291,11 +294,12 @@
 
   .input-guide {
     margin-top: 16px;
+    color: white;
   }
 
   .input-guide details {
     font-size: 13px;
-    color: #6b7280;
+    color: white;
   }
 
   .input-guide summary {
@@ -305,7 +309,7 @@
   }
 
   .input-guide summary:hover {
-    color: #374151;
+    color: gainsboro;
   }
 
   .input-guide ul {
