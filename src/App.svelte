@@ -20,6 +20,7 @@
   import TextInput from "./lib/TextInput.svelte";
   import RadarChart from "./lib/RadarChart.svelte";
   import ScoreDisplay from "./lib/ScoreDisplay.svelte";
+  import { getCategoryLabel } from "./lib/labels";
 
   let rules: ExtendedRules | null = null;
   let input = "";
@@ -178,6 +179,17 @@
   function handleAnalyzeEvent(value: string) {
     handleAnalyze(value);
   }
+
+  function getTopCategory(categoryScores) {
+    if (!categoryScores || categoryScores.length === 0) return '';
+    // score / maxScore で正規化して比較
+    const topCategory = categoryScores.reduce((max, cat) => {
+      const normScore = cat.score / cat.maxScore;
+      const maxNormScore = max.score / max.maxScore;
+      return normScore > maxNormScore ? cat : max;
+    });
+    return getCategoryLabel(topCategory.category); // 日本語カテゴリ名を返す
+  }
 </script>
 
 <div class="app-container">
@@ -246,9 +258,32 @@
         <!-- Summary Comment -->
         <div class="summary-card card">
           <h2>総合印象</h2>
-          <p class="summary-text">
-            {scoringResult ? scoringResult.summary : analysisResult.summary}
-          </p>
+
+          <!-- 1. 分析サマリー (analysisResult) -->
+          {#if analysisResult}
+            <div class="summary-block">
+              <h3>分析サマリー</h3>
+              <p class="summary-text">{analysisResult.summary}</p>
+            </div>
+          {/if}
+
+          <!-- 2. スコア概要 (scoringResult) -->
+          {#if scoringResult && scoringResult.scoring}
+            <div class="summary-block">
+              <h3>スコア概要</h3>
+              <p class="summary-text">
+                総合スコアは <strong>{Math.round(scoringResult.scoring.normalizedScore * 100)}</strong> 点です。
+                {#if scoringResult.scoring.categoryScores.length > 0}
+                  {`特に「${getTopCategory(scoringResult.scoring.categoryScores)}」の印象が強く出ています。`}
+                {/if}
+              </p>
+              <p class="summary-text">
+                {scoringResult.summary}
+              </p>
+            </div>
+          {/if}
+
+          <!-- 信頼度表示 (共通化) -->
           <div class="confidence-indicator">
             <span class="confidence-label">信頼度:</span>
             <div class="confidence-bar">
@@ -633,6 +668,22 @@
     white-space: nowrap;
   }
 
+  /* Summary Block Styles */
+  .summary-block {
+    margin-bottom: 16px;
+  }
+
+  .summary-block h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #4a5568;
+    margin-bottom: 8px;
+  }
+
+  .summary-block:last-of-type {
+    margin-bottom: 0;
+  }
+
   /* Chart Container */
   .chart-container {
     display: flex;
@@ -925,6 +976,10 @@
 
     .feature-list li {
       color: #d1d5db;
+    }
+
+    .summary-block h3 {
+      color: #f9fafb;
     }
   }
 
