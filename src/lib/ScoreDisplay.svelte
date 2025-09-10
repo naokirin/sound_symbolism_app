@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { fade, scale } from 'svelte/transition';
-  import type { ScoringResult, CategoryScore } from '../analyzer';
-  import ScoreTooltip from './ScoreTooltip.svelte';
+  import { onMount } from "svelte";
+  import { fade, scale } from "svelte/transition";
+  import type { ScoringResult, CategoryScore } from "../analyzer";
+  import ScoreTooltip from "./ScoreTooltip.svelte";
 
   export let scoringResult: ScoringResult;
   export let size: number = 300;
@@ -18,11 +18,11 @@
 
   // カテゴリごとの色設定
   const categoryColors: Record<string, string> = {
-    hardness: '#e74c3c',
-    softness: '#3498db',
-    brightness: '#f1c40f',
-    heaviness: '#9b59b6',
-    sharpness: '#e67e22'
+    hardness: "#e74c3c",
+    softness: "#3498db",
+    brightness: "#f1c40f",
+    heaviness: "#9b59b6",
+    sharpness: "#e67e22",
   };
 
   // ドーナツチャート用の計算
@@ -35,17 +35,17 @@
   $: scoreOffset = circumference * (1 - scoringResult.normalizedScore);
 
   // カテゴリ別スコアのソート（スコアの高い順）
-  $: sortedCategories = [...scoringResult.categoryScores].sort((a, b) => 
-    (b.score / b.maxScore) - (a.score / a.maxScore)
+  $: sortedCategories = [...scoringResult.categoryScores].sort(
+    (a, b) => b.score / b.maxScore - a.score / a.maxScore,
   );
 
   // カテゴリ名の日本語変換
   const categoryLabels: Record<string, string> = {
-    hardness: '硬さ',
-    softness: '柔らかさ',
-    brightness: '明るさ',
-    heaviness: '重厚さ',
-    sharpness: '鋭さ'
+    hardness: "硬さ",
+    softness: "柔らかさ",
+    brightness: "明るさ",
+    heaviness: "重厚さ",
+    sharpness: "鋭さ",
   };
 
   function formatScore(score: number): string {
@@ -59,9 +59,9 @@
   // マウス位置とコンテナサイズの更新
   onMount(() => {
     updateContainerRect();
-    window.addEventListener('resize', updateContainerRect);
+    window.addEventListener("resize", updateContainerRect);
     return () => {
-      window.removeEventListener('resize', updateContainerRect);
+      window.removeEventListener("resize", updateContainerRect);
     };
   });
 
@@ -95,28 +95,36 @@
   }
 
   // フィルタリングされたカテゴリ
-  $: filteredCategories = categoryFilter 
-    ? sortedCategories.filter(cat => cat.category === categoryFilter)
+  $: filteredCategories = categoryFilter
+    ? sortedCategories.filter((cat) => cat.category === categoryFilter)
     : sortedCategories;
 
   // ツールチップに表示するカテゴリ
-  $: tooltipCategory = hoveredCategory 
-    ? scoringResult.categoryScores.find(cat => cat.category === hoveredCategory)
+  $: tooltipCategory = hoveredCategory
+    ? scoringResult.categoryScores.find(
+        (cat) => cat.category === hoveredCategory,
+      )
     : null;
 </script>
 
-<div 
-  class="score-display" 
+<div
+  class="score-display"
   bind:this={containerElement}
   on:mousemove={handleMouseMove}
-  on:mouseleave={() => { hoveredCategory = null; }}
+  on:mouseleave={() => {
+    hoveredCategory = null;
+  }}
   role="region"
   aria-label="スコア分析結果"
 >
   <!-- 総合スコア表示 -->
   <div class="overall-score">
     <div class="chart-container">
-      <svg viewBox="0 0 {size} {size}" preserveAspectRatio="xMidYMid meet" class="donut-chart">
+      <svg
+        viewBox="0 0 {size} {size}"
+        preserveAspectRatio="xMidYMid meet"
+        class="donut-chart"
+      >
         <!-- 背景円 -->
         <circle
           cx={center}
@@ -126,7 +134,7 @@
           stroke="#ecf0f1"
           stroke-width={strokeWidth}
         />
-        
+
         <!-- スコア円 -->
         <circle
           cx={center}
@@ -141,7 +149,7 @@
           transform="rotate(-90 {center} {center})"
           class="score-circle"
         />
-        
+
         <!-- 中央のスコア表示 -->
         <text
           x={center}
@@ -151,7 +159,7 @@
         >
           {formatScore(scoringResult.normalizedScore)}%
         </text>
-        
+
         <text
           x={center}
           y={center + 15}
@@ -160,7 +168,7 @@
         >
           総合スコア
         </text>
-        
+
         <text
           x={center}
           y={center + 35}
@@ -178,16 +186,16 @@
     <div class="category-filters" data-show-details="true">
       <h3>カテゴリフィルター</h3>
       <div class="filter-buttons">
-        <button 
+        <button
           class="filter-button"
           class:active={categoryFilter === null}
-          on:click={() => categoryFilter = null}
+          on:click={() => (categoryFilter = null)}
         >
           すべて
         </button>
         {#each sortedCategories as category (category.category)}
-          {@const color = categoryColors[category.category] || '#95a5a6'}
-          <button 
+          {@const color = categoryColors[category.category] || "#95a5a6"}
+          <button
             class="filter-button"
             class:active={categoryFilter === category.category}
             style="--filter-color: {color};"
@@ -202,21 +210,21 @@
     <!-- カテゴリ別スコア表示 -->
     <div class="category-scores" data-show-details="true">
       <h3>カテゴリ別スコア</h3>
-      
+
       {#each filteredCategories as category, index (category.category)}
         {@const normalizedScore = category.score / category.maxScore}
-        {@const color = categoryColors[category.category] || '#95a5a6'}
-        
-        <div 
+        {@const color = categoryColors[category.category] || "#95a5a6"}
+
+        <div
           class="category-item"
           class:hovered={hoveredCategory === category.category}
           class:selected={selectedCategory === category.category}
-          on:mouseenter={() => hoveredCategory = category.category}
-          on:mouseleave={() => hoveredCategory = null}
+          on:mouseenter={() => (hoveredCategory = category.category)}
+          on:mouseleave={() => (hoveredCategory = null)}
           on:click={() => handleCategoryClick(category.category)}
           role="button"
           tabindex="0"
-          in:scale="{{ duration: 300, delay: index * 50 }}"
+          in:scale={{ duration: 300, delay: index * 50 }}
         >
           <div class="category-header">
             <span class="category-name">
@@ -226,15 +234,16 @@
               {formatScore(normalizedScore)}%
             </span>
           </div>
-          
+
           <div class="progress-bar">
             <div class="progress-background"></div>
-            <div 
+            <div
               class="progress-fill"
-              style="width: {normalizedScore * 100}%; background-color: {color};"
+              style="width: {normalizedScore *
+                100}%; background-color: {color};"
             ></div>
           </div>
-          
+
           <div class="category-details">
             <span class="confidence">
               信頼度: {formatConfidence(category.confidence)}%
@@ -246,7 +255,7 @@
 
           <!-- 選択されたカテゴリの詳細表示 -->
           {#if selectedCategory === category.category}
-            <div class="category-expanded" transition:fade="{{ duration: 200 }}">
+            <div class="category-expanded" transition:fade={{ duration: 200 }}>
               <h4>適用されたルール</h4>
               <div class="applied-rules-list">
                 {#each category.appliedRules as rule}
@@ -284,7 +293,9 @@
         </div>
         <div class="breakdown-item">
           <span class="label">正規化スコア:</span>
-          <span class="value">{formatScore(scoringResult.normalizedScore)}%</span>
+          <span class="value"
+            >{formatScore(scoringResult.normalizedScore)}%</span
+          >
         </div>
       </div>
     </div>
@@ -305,10 +316,9 @@
 
 <style>
   .score-display {
-    width: 100%;
     max-width: 450px;
     margin: 20px auto;
-    font-family: 'Hiragino Sans', 'Yu Gothic', sans-serif;
+    font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
     background: white;
     border-radius: 12px;
     padding: 20px;
@@ -569,30 +579,30 @@
       overflow: visible;
       height: auto;
     }
-    
+
     .overall-score {
       margin-bottom: 20px;
     }
-    
+
     .category-filters {
       margin-bottom: 16px;
       display: block;
     }
-    
+
     .category-scores {
       margin-bottom: 16px;
       display: block;
     }
-    
+
     .category-item {
       margin-bottom: 12px;
     }
-    
+
     .filter-buttons {
       justify-content: flex-start;
       display: flex;
     }
-    
+
     .breakdown-grid {
       grid-template-columns: repeat(2, 1fr);
     }
@@ -624,7 +634,7 @@
     .filter-buttons {
       justify-content: flex-start;
     }
-    
+
     .breakdown-grid {
       grid-template-columns: repeat(2, 1fr);
     }
@@ -635,16 +645,16 @@
     .score-display {
       padding: 16px;
     }
-    
+
     .breakdown-grid {
       grid-template-columns: 1fr;
     }
-    
+
     .category-header {
       flex-direction: column;
       align-items: flex-start;
     }
-    
+
     .category-score {
       margin-top: 4px;
     }

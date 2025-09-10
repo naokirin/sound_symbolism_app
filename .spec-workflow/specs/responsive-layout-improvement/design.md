@@ -98,7 +98,6 @@
 ##### 2.1 コンテナレスポンシブ化
 ```css
 .score-display {
-  width: 100%;
   max-width: 450px;
   margin: 20px auto;
   /* 既存のカードスタイル維持 */

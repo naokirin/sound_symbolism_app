@@ -185,6 +185,7 @@
   }
 
   .text-input {
+    box-sizing: border-box;
     width: 100%;
     padding: 12px 16px;
     font-size: 18px;
