@@ -250,7 +250,7 @@
         <!-- Chart Display -->
         {#if showScoring && scoringResult && scoringResult.scoring}
           <!-- スコア表示 -->
-          <div class="chart-card score-display-card">
+          <div class="chart-card">
             <h2>詳細スコア分析</h2>
             <ScoreDisplay 
               scoringResult={scoringResult.scoring}
@@ -260,7 +260,7 @@
           </div>
           
           <!-- スコアリング用レーダーチャート -->
-          <div class="chart-card">
+          <div class="score-display-card">
             <h2>スコアレーダーチャート</h2>
             <div class="chart-container">
               <RadarChart 
@@ -566,7 +566,8 @@
   /* Card Styles */
   .summary-card,
   .chart-card,
-  .details-card {
+  .details-card,
+  .score-display-card {
     background: white;
     border-radius: 12px;
     padding: 24px;
@@ -577,7 +578,8 @@
 
   .summary-card:hover,
   .chart-card:hover,
-  .details-card:hover {
+  .details-card:hover,
+  .score-display-card:hover {
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
   }
 
@@ -992,21 +994,21 @@
       grid-template-columns: 1fr 1fr;
       grid-template-areas: 
         "controls controls"
-        "summary score-display"
-        "chart chart"
+        "summary chart"
+        "score-display score-display"
         "details details";
-      gap: 24px;
+      gap: 32px;
     }
 
     .results-section.scoring-mode .summary-card {
       grid-area: summary;
     }
 
-    .results-section.scoring-mode .chart-card:first-of-type {
+    .results-section.scoring-mode .score-display-card {
       grid-area: score-display;
     }
 
-    .results-section.scoring-mode .chart-card:nth-of-type(2) {
+    .results-section.scoring-mode .chart-card {
       grid-area: chart;
     }
 
