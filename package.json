@@ -12,8 +12,5 @@
     "svelte": "^5.38.0",
     "typescript": "^5.1.0",
     "vite": "^7.0.0"
-  },
-  "dependencies": {
-    "wanakana": "^5.3.1"
   }
 }

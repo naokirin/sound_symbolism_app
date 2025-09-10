@@ -165,8 +165,6 @@ export interface SoundAnalysisResult {
   confidence: number;
 }
 
-import * as wanakana from 'wanakana';
-
 export interface AnalysisResult {
   summary: string;
   details: Record<string, string[]>;
@@ -217,11 +215,122 @@ export interface ExtendedAnalysisResult extends AnalysisResult {
 }
 
 /**
- * ひらがな→ローマ字変換関数
- * @param text - 変換対象のひらがな文字列
- * @returns ローマ字文字列
+ * ひらがな→訓令式ローマ字変換関数
+ * @param text - 変換対象のひらがな・カタカナ文字列
+ * @returns 訓令式ローマ字文字列
  */
-// 削除: wanakanaライブラリを使用するため、独自のtoRomaji関数は不要
+export function toKunreiRomaji(text: string): string {
+  const kunreiMapping: Record<string, string> = {
+    // あ行
+    "あ": "a", "い": "i", "う": "u", "え": "e", "お": "o",
+    "ア": "a", "イ": "i", "ウ": "u", "エ": "e", "オ": "o",
+    
+    // か行
+    "か": "ka", "き": "ki", "く": "ku", "け": "ke", "こ": "ko",
+    "カ": "ka", "キ": "ki", "ク": "ku", "ケ": "ke", "コ": "ko",
+    "が": "ga", "ぎ": "gi", "ぐ": "gu", "げ": "ge", "ご": "go",
+    "ガ": "ga", "ギ": "gi", "グ": "gu", "ゲ": "ge", "ゴ": "go",
+    
+    // さ行 - 訓令式の特徴
+    "さ": "sa", "し": "si", "す": "su", "せ": "se", "そ": "so",
+    "サ": "sa", "シ": "si", "ス": "su", "セ": "se", "ソ": "so",
+    "ざ": "za", "じ": "zi", "ず": "zu", "ぜ": "ze", "ぞ": "zo",
+    "ザ": "za", "ジ": "zi", "ズ": "zu", "ゼ": "ze", "ゾ": "zo",
+    
+    // た行 - 訓令式の特徴
+    "た": "ta", "ち": "ti", "つ": "tu", "て": "te", "と": "to",
+    "タ": "ta", "チ": "ti", "ツ": "tu", "テ": "te", "ト": "to",
+    "だ": "da", "ぢ": "di", "づ": "du", "で": "de", "ど": "do",
+    "ダ": "da", "ヂ": "di", "ヅ": "du", "デ": "de", "ド": "do",
+    
+    // な行
+    "な": "na", "に": "ni", "ぬ": "nu", "ね": "ne", "の": "no",
+    "ナ": "na", "ニ": "ni", "ヌ": "nu", "ネ": "ne", "ノ": "no",
+    
+    // は行 - 訓令式の特徴
+    "は": "ha", "ひ": "hi", "ふ": "hu", "へ": "he", "ほ": "ho",
+    "ハ": "ha", "ヒ": "hi", "フ": "hu", "ヘ": "he", "ホ": "ho",
+    "ば": "ba", "び": "bi", "ぶ": "bu", "べ": "be", "ぼ": "bo",
+    "バ": "ba", "ビ": "bi", "ブ": "bu", "ベ": "be", "ボ": "bo",
+    "ぱ": "pa", "ぴ": "pi", "ぷ": "pu", "ぺ": "pe", "ぽ": "po",
+    "パ": "pa", "ピ": "pi", "プ": "pu", "ペ": "pe", "ポ": "po",
+    
+    // ま行
+    "ま": "ma", "み": "mi", "む": "mu", "め": "me", "も": "mo",
+    "マ": "ma", "ミ": "mi", "ム": "mu", "メ": "me", "モ": "mo",
+    
+    // や行
+    "や": "ya", "ゆ": "yu", "よ": "yo",
+    "ヤ": "ya", "ユ": "yu", "ヨ": "yo",
+    
+    // ら行
+    "ら": "ra", "り": "ri", "る": "ru", "れ": "re", "ろ": "ro",
+    "ラ": "ra", "リ": "ri", "ル": "ru", "レ": "re", "ロ": "ro",
+    
+    // わ行
+    "わ": "wa", "ゐ": "wi", "ゑ": "we", "を": "wo", "ん": "n",
+    "ワ": "wa", "ヰ": "wi", "ヱ": "we", "ヲ": "wo", "ン": "n",
+    
+    // 拗音 - 訓令式の特徴
+    "きゃ": "kya", "きゅ": "kyu", "きょ": "kyo",
+    "キャ": "kya", "キュ": "kyu", "キョ": "kyo",
+    "しゃ": "sya", "しゅ": "syu", "しょ": "syo",
+    "シャ": "sya", "シュ": "syu", "ショ": "syo",
+    "ちゃ": "tya", "ちゅ": "tyu", "ちょ": "tyo",
+    "チャ": "tya", "チュ": "tyu", "チョ": "tyo",
+    "にゃ": "nya", "にゅ": "nyu", "にょ": "nyo",
+    "ニャ": "nya", "ニュ": "nyu", "ニョ": "nyo",
+    "ひゃ": "hya", "ひゅ": "hyu", "ひょ": "hyo",
+    "ヒャ": "hya", "ヒュ": "hyu", "ヒョ": "hyo",
+    "みゃ": "mya", "みゅ": "myu", "みょ": "myo",
+    "ミャ": "mya", "ミュ": "myu", "ミョ": "myo",
+    "りゃ": "rya", "りゅ": "ryu", "りょ": "ryo",
+    "リャ": "rya", "リュ": "ryu", "リョ": "ryo",
+    "ぎゃ": "gya", "ぎゅ": "gyu", "ぎょ": "gyo",
+    "ギャ": "gya", "ギュ": "gyu", "ギョ": "gyo",
+    "じゃ": "zya", "じゅ": "zyu", "じょ": "zyo",
+    "ジャ": "zya", "ジュ": "zyu", "ジョ": "zyo",
+    "びゃ": "bya", "びゅ": "byu", "びょ": "byo",
+    "ビャ": "bya", "ビュ": "byu", "ビョ": "byo",
+    "ぴゃ": "pya", "ぴゅ": "pyu", "ぴょ": "pyo",
+    "ピャ": "pya", "ピュ": "pyu", "ピョ": "pyo",
+    
+    // 小文字（捨て仮名・拗音構成要素）
+    "ゃ": "ya", "ゅ": "yu", "ょ": "yo",
+    "ャ": "ya", "ュ": "yu", "ョ": "yo",
+    "ぁ": "a", "ぃ": "i", "ぅ": "u", "ぇ": "e", "ぉ": "o",
+    "ァ": "a", "ィ": "i", "ゥ": "u", "ェ": "e", "ォ": "o",
+    
+    // 特殊文字
+    "っ": "tu", "ッ": "tu",
+    "ー": "ー"
+  };
+
+  let result = "";
+  
+  for (let i = 0; i < text.length; i++) {
+    // 拗音（2文字の組み合わせ）を先にチェック
+    if (i < text.length - 1) {
+      const twoChar = text.slice(i, i + 2);
+      if (kunreiMapping[twoChar]) {
+        result += kunreiMapping[twoChar];
+        i++; // 次の文字をスキップ
+        continue;
+      }
+    }
+    
+    // 単一文字をチェック
+    const char = text[i];
+    if (kunreiMapping[char]) {
+      result += kunreiMapping[char];
+    } else {
+      // 変換できない文字はそのまま
+      result += char;
+    }
+  }
+  
+  return result;
+}
 
 /**
  * 音素分析を実行
@@ -236,28 +345,28 @@ export function analyzePhonemes(text: string, rules: Rules): PhonemeAnalysis {
     special: {}
   };
 
-  // wanakanaを使ってローマ字に変換
-  let romaji = wanakana.toRomaji(text);
+  // 訓令式ローマ字に変換
+  let romaji = toKunreiRomaji(text);
 
   // 長音の処理（直前の母音を繰り返す）
   let processedRomaji = '';
   for (let i = 0; i < text.length; i++) {
     if (text[i] === 'ー' && i > 0) {
-      const prevCharRomaji = wanakana.toRomaji(text[i - 1]);
+      const prevCharRomaji = toKunreiRomaji(text[i - 1]);
       const lastVowel = prevCharRomaji.slice(-1);
       if ('aiueo'.includes(lastVowel)) {
         processedRomaji += lastVowel;
       } else {
-        processedRomaji += wanakana.toRomaji(text[i]);
+        processedRomaji += toKunreiRomaji(text[i]);
       }
     } else {
-      processedRomaji += wanakana.toRomaji(text[i]);
+      processedRomaji += toKunreiRomaji(text[i]);
     }
   }
   romaji = processedRomaji;
 
-  // 促音の処理（っ -> 後続の子音を重複）
-  romaji = romaji.replace(/っ(.)/g, '$1$1');
+  // 促音の処理（tu -> 後続の子音を重複）
+  romaji = romaji.replace(/tu(.)/g, '$1$1');
 
   // 特殊文字の分析（元のテキストから）
   for (const char of text) {
@@ -302,7 +411,13 @@ const mapping: Record<string, string> = {
   "ら": "r", "り": "r", "る": "r", "れ": "r", "ろ": "r",
   "わ": "w", "を": "w",
   "や": "y", "ゆ": "y", "よ": "y",
-  "ん": "n", "っ": "っ", "ー": "ー"
+  "ん": "n", "っ": "っ", "ー": "ー",
+  // 小文字（捨て仮名・拗音構成要素）も追加
+  "ぁ": "a", "ぃ": "i", "ぅ": "u", "ぇ": "e", "ぉ": "o",
+  "ゃ": "y", "ゅ": "y", "ょ": "y",
+  // カタカナの小文字
+  "ァ": "a", "ィ": "i", "ゥ": "u", "ェ": "e", "ォ": "o",
+  "ャ": "y", "ュ": "y", "ョ": "y", "ッ": "っ"
 };
 // パフォーマンス最適化機能
 // キャッシュとメモ化の実装
@@ -369,8 +484,8 @@ function memoizedNormalizeText(text: string): string {
     return String.fromCharCode(char.charCodeAt(0) - 0xFEE0);
   });
 
-  // 不要な文字を除去（ひらがな、カタカナ、長音、促音以外）
-  normalized = normalized.replace(/[^\u3041-\u3096\u30A1-\u30F6\u30FC\u3063\u3083\u3085\u3087\u308E]/g, '');
+  // 不要な文字を除去（ひらがな、カタカナ、長音、促音、小文字以外）
+  normalized = normalized.replace(/[^\u3041-\u3096\u30A1-\u30F6\u30FC\u3063\u3083\u3085\u3087\u308E\u30C1\u30E3\u30E5\u30E7\u30A1\u30A3\u30A5\u30A7\u30A9]/g, '');
 
   normalizedTextCache.set(text, normalized);
   return normalized;
@@ -580,8 +695,8 @@ export function validateInput(text: string): { isValid: boolean; error?: string 
     };
   }
 
-  // ひらがな・カタカナ・記号のみ許可
-  const validChars = /^[\u3041-\u3096\u30A1-\u30F6\u30FC\u3063\u3083\u3085\u3087\u308E\s]*$/;
+  // ひらがな・カタカナ・小文字・記号のみ許可（小文字の拗音・捨て仮名を含む）
+  const validChars = /^[\u3041-\u3096\u30A1-\u30F6\u30FC\u3063\u3083\u3085\u3087\u308E\u30C1\u30E3\u30E5\u30E7\u30A1\u30A3\u30A5\u30A7\u30A9\s]*$/;
   if (!validChars.test(text)) {
     return {
       isValid: false,
