@@ -549,6 +549,20 @@
     transform: translateY(0);
   }
 
+  /* Card Base Styles */
+  .card-base {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transition: box-shadow 0.3s ease;
+  }
+
+  .card-base:hover {
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+  }
+
   /* Card Styles */
   .summary-card,
   .chart-card,
@@ -558,6 +572,13 @@
     padding: 24px;
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
     border: 1px solid rgba(255, 255, 255, 0.2);
+    transition: box-shadow 0.3s ease;
+  }
+
+  .summary-card:hover,
+  .chart-card:hover,
+  .details-card:hover {
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
   }
 
   .summary-card {
@@ -841,6 +862,7 @@
       background: linear-gradient(135deg, #1e3a8a 0%, #581c87 100%);
     }
 
+    .card-base,
     .summary-card,
     .chart-card,
     .details-card,
@@ -911,15 +933,40 @@
     }
   }
 
+  /* Tablet Layout */
+  @media (min-width: 768px) {
+    .app-container {
+      max-width: 1200px;
+      padding: 24px;
+    }
+
+    .results-section {
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .controls-section {
+      grid-column: 1 / -1;
+    }
+
+    .details-card {
+      grid-column: 1 / -1;
+    }
+  }
+
   /* Desktop Layout */
   @media (min-width: 1024px) {
+    .app-container {
+      padding: 32px;
+    }
+
     .results-section {
       grid-template-columns: 1fr 1fr;
       grid-template-areas: 
         "controls controls"
         "summary chart"
         "details details";
-      gap: 24px;
+      gap: 32px;
     }
 
     .controls-section {

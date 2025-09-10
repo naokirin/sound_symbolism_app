@@ -114,8 +114,8 @@
   }));
 </script>
 
-<div class="radar-chart-container" style="width: {size}px; height: {size}px;">
-  <svg width={size} height={size} class="radar-chart">
+<div class="radar-chart-container">
+  <svg viewBox="0 0 {size} {size}" preserveAspectRatio="xMidYMid meet" class="radar-chart-svg">
     <!-- グリッドライン -->
     {#each gridLevels as level, levelIndex}
       <polygon
@@ -237,11 +237,51 @@
 <style>
   .radar-chart-container {
     position: relative;
-    display: inline-block;
+    display: block;
+    width: 100%;
+    max-width: 400px;
+    margin: 20px auto;
+    padding: 20px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transition: box-shadow 0.3s ease;
   }
 
-  .radar-chart {
+  .radar-chart-container:hover {
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  /* IE11 フォールバック */
+  .radar-chart-container {
+    position: relative;
+    width: 100%;
+    height: 0;
+    padding-bottom: 100%; /* 1:1 アスペクト比 */
+  }
+
+  .radar-chart-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
     overflow: visible;
+  }
+
+  /* aspect-ratio サポート時 */
+  @supports (aspect-ratio: 1) {
+    .radar-chart-container {
+      height: auto;
+      padding-bottom: 0;
+      aspect-ratio: 1 / 1;
+    }
+    
+    .radar-chart-svg {
+      position: static;
+    }
   }
 
   .data-point {
@@ -284,8 +324,14 @@
     z-index: 10;
   }
 
-  /* レスポンシブ対応 */
-  @media (max-width: 768px) {
+  /* モバイル対応 */
+  @media (max-width: 767px) {
+    .radar-chart-container {
+      max-width: 100%;
+      padding: 16px;
+      margin: 16px auto;
+    }
+    
     .axis-label {
       font-size: 10px;
     }
@@ -293,6 +339,48 @@
     .tooltip {
       font-size: 10px;
       padding: 6px 8px;
+    }
+  }
+
+  /* タブレット対応 */
+  @media (min-width: 768px) {
+    .radar-chart-container {
+      max-width: 350px;
+      padding: 20px;
+      margin: 20px auto;
+    }
+    
+    .axis-label {
+      font-size: 12px;
+    }
+    
+    .tooltip {
+      font-size: 12px;
+      padding: 8px 12px;
+    }
+  }
+
+  /* PC対応 */
+  @media (min-width: 1024px) {
+    .radar-chart-container {
+      max-width: 400px;
+      padding: 24px;
+      margin: 24px auto;
+    }
+    
+    .axis-label {
+      font-size: 12px;
+    }
+    
+    .axis-label:hover,
+    .axis-label.hovered {
+      font-size: 14px;
+      font-weight: bold;
+    }
+    
+    .tooltip {
+      font-size: 12px;
+      padding: 8px 12px;
     }
   }
 
@@ -307,6 +395,8 @@
 
   @media (prefers-color-scheme: dark) {
     .radar-chart-container {
+      background: #1f2937;
+      border-color: #374151;
       --grid-color: #404040;
       --axis-color: #888;
       --data-fill: rgba(96, 165, 250, 0.3);

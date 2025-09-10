@@ -107,7 +107,6 @@
 
 <div 
   class="score-display" 
-  style="width: {size}px;"
   bind:this={containerElement}
   on:mousemove={handleMouseMove}
   on:mouseleave={() => { hoveredCategory = null; }}
@@ -117,7 +116,7 @@
   <!-- 総合スコア表示 -->
   <div class="overall-score">
     <div class="chart-container">
-      <svg width={size} height={size} class="donut-chart">
+      <svg viewBox="0 0 {size} {size}" preserveAspectRatio="xMidYMid meet" class="donut-chart">
         <!-- 背景円 -->
         <circle
           cx={center}
@@ -306,12 +305,14 @@
 
 <style>
   .score-display {
+    width: 100%;
+    max-width: 450px;
+    margin: 20px auto;
     font-family: 'Hiragino Sans', 'Yu Gothic', sans-serif;
     background: white;
     border-radius: 12px;
     padding: 20px;
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    margin: 20px 0;
   }
 
   .overall-score {
@@ -322,6 +323,15 @@
 
   .chart-container {
     position: relative;
+    width: 100%;
+    max-width: 250px;
+    margin: 0 auto;
+    aspect-ratio: 1 / 1;
+  }
+
+  .donut-chart {
+    width: 100%;
+    height: 100%;
   }
 
   .score-circle {
@@ -361,6 +371,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+    justify-content: center;
   }
 
   .filter-button {
@@ -605,6 +616,17 @@
       max-height: none !important;
       overflow: visible !important;
       position: relative !important;
+    }
+  }
+
+  /* タブレット対応 */
+  @media (min-width: 768px) {
+    .filter-buttons {
+      justify-content: flex-start;
+    }
+    
+    .breakdown-grid {
+      grid-template-columns: repeat(2, 1fr);
     }
   }
 
