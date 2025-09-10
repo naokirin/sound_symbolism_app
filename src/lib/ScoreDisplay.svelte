@@ -3,6 +3,7 @@
   import { fade, scale } from "svelte/transition";
   import type { ScoringResult, CategoryScore } from "../analyzer";
   import ScoreTooltip from "./ScoreTooltip.svelte";
+  import { categoryLabels, ruleLabels, getCategoryLabel, getRuleLabel } from "./labels";
 
   export let scoringResult: ScoringResult;
   export let size: number = 300;
@@ -39,28 +40,7 @@
     (a, b) => b.score / b.maxScore - a.score / a.maxScore,
   );
 
-  // カテゴリ名の日本語変換
-  const categoryLabels: Record<string, string> = {
-    hardness: "硬さ",
-    softness: "柔らかさ",
-    brightness: "明るさ",
-    heaviness: "重厚さ",
-    sharpness: "鋭さ",
-  };
-
-  // 適用ルールの日本語変換
-  const ruleLabels: Record<string, string> = {
-    'start-consonant': '開始子音',
-    'start-vowel': '開始母音',
-    'length-short': '短い長さ',
-    'length-medium': '中程度長さ',
-    'length-long': '長い長さ',
-    'repetition-double': '二重繰り返し',
-    'repetition-triple': '三重繰り返し',
-    'phoneme-consonant': '子音音素',
-    'phoneme-vowel': '母音音素',
-    'phoneme-special': '特殊音素',
-  };
+  // ラベル変換は共通ユーティリティ（labels.ts）から import
 
   function formatScore(score: number): string {
     return (score * 100).toFixed(1);
@@ -86,9 +66,14 @@
   }
 
   function handleMouseMove(event: MouseEvent) {
+    // ビューポート座標をそのまま使用（ツールチップはbodyに対して絶対配置）
+    mouseX = event.clientX;
+    mouseY = event.clientY;
+
+    // コンテナの相対座標も保持（必要に応じて）
     if (containerRect) {
-      mouseX = event.clientX - containerRect.left;
-      mouseY = event.clientY - containerRect.top;
+      // containerX = event.clientX - containerRect.left;
+      // containerY = event.clientY - containerRect.top;
     }
   }
 
@@ -215,7 +200,7 @@
             style="--filter-color: {color};"
             on:click={() => handleCategoryFilter(category.category)}
           >
-            {categoryLabels[category.category] || category.category}
+            {getCategoryLabel(category.category)}
           </button>
         {/each}
       </div>
@@ -242,7 +227,7 @@
         >
           <div class="category-header">
             <span class="category-name">
-              {categoryLabels[category.category] || category.category}
+              {getCategoryLabel(category.category)}
             </span>
             <span class="category-score">
               {formatScore(normalizedScore)}%
@@ -273,7 +258,7 @@
               <h4>適用されたルール</h4>
               <div class="applied-rules-list">
                 {#each [...new Set(category.appliedRules)] as rule}
-                  <span class="rule-tag">{ruleLabels[rule] || rule}</span>
+                  <span class="rule-tag">{getRuleLabel(rule)}</span>
                 {/each}
               </div>
               <div class="score-breakdown">
@@ -316,14 +301,14 @@
   {/if}
 
   <!-- ツールチップ -->
-  {#if tooltipCategory && hoveredCategory && containerRect}
+  {#if tooltipCategory && hoveredCategory}
     <ScoreTooltip
       categoryScore={tooltipCategory}
       visible={true}
       x={mouseX}
       y={mouseY}
-      containerWidth={containerRect.width}
-      containerHeight={containerRect.height}
+      containerWidth={window.innerWidth}
+      containerHeight={window.innerHeight}
     />
   {/if}
 </div>

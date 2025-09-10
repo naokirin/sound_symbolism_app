@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fade, fly } from 'svelte/transition';
   import type { CategoryScore } from '../analyzer';
+  import { getCategoryLabel, getRuleLabel } from './labels';
 
   export let categoryScore: CategoryScore;
   export let visible: boolean = false;
@@ -32,14 +33,7 @@
     return y + padding;
   })();
 
-  // カテゴリ名の日本語変換
-  const categoryLabels: Record<string, string> = {
-    hardness: '硬さ',
-    softness: '柔らかさ',
-    brightness: '明るさ',
-    heaviness: '重厚さ',
-    sharpness: '鋭さ'
-  };
+  // ラベル変換は共通ユーティリティ（labels.ts）から import
 
   // 適用ルールの分類
   $: rulesByType = (() => {
@@ -53,7 +47,7 @@
       } else if (rule.startsWith('母音-')) {
         vowelRules.push(rule.replace('母音-', ''));
       } else {
-        structuralRules.push(rule);
+        structuralRules.push(getRuleLabel(rule));
       }
     });
 
@@ -101,7 +95,7 @@
       <!-- ヘッダー -->
       <div class="tooltip-header">
         <h3 class="category-title">
-          {categoryLabels[categoryScore.category] || categoryScore.category}
+          {getCategoryLabel(categoryScore.category)}
         </h3>
         <div class="score-badge">
           {formatPercentage(scorePercentage)}%
@@ -187,7 +181,7 @@
 
 <style>
   .tooltip-container {
-    position: absolute;
+    position: fixed;
     z-index: 1000;
     pointer-events: none;
   }

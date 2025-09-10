@@ -1,15 +1,21 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { Rules, SoundAnalysisResult, ExtendedRules, ExtendedAnalysisResult, AnalysisError } from "./analyzer";
-  import { 
-    analyzeSound, 
-    analyzeWord, 
-    validateRules, 
-    safeAnalyzeWord, 
+  import type {
+    Rules,
+    SoundAnalysisResult,
+    ExtendedRules,
+    ExtendedAnalysisResult,
+    AnalysisError,
+  } from "./analyzer";
+  import {
+    analyzeSound,
+    analyzeWord,
+    validateRules,
+    safeAnalyzeWord,
     fallbackAnalysis,
     getUserFriendlyErrorMessage,
     logAnalysisEvent,
-    systemDiagnostics
+    systemDiagnostics,
   } from "./analyzer";
   import TextInput from "./lib/TextInput.svelte";
   import RadarChart from "./lib/RadarChart.svelte";
@@ -22,74 +28,77 @@
   let isAnalyzing = false;
   let errorMessage = "";
   let showScoring = false; // スコア表示トグル
-  let systemStatus: 'healthy' | 'warning' | 'error' = 'healthy';
+  let systemStatus: "healthy" | "warning" | "error" = "healthy";
   let fallbackMode = false;
   let lastAnalysisError: AnalysisError | null = null;
 
   onMount(async () => {
     try {
-      logAnalysisEvent('APP_INIT_START');
-      
+      logAnalysisEvent("APP_INIT_START");
+
       // システム診断
       const diagnostics = systemDiagnostics();
       systemStatus = diagnostics.status;
-      
-      if (diagnostics.status === 'warning') {
-        console.warn('System performance warning:', diagnostics.details);
+
+      if (diagnostics.status === "warning") {
+        console.warn("System performance warning:", diagnostics.details);
       }
 
       const res = await fetch("/rules.json");
       if (!res.ok) throw new Error("ルールファイルの読み込みに失敗しました");
-      
+
       const loadedRules = await res.json();
-      
+
       // ルール検証
       const rulesValidation = validateRules(loadedRules);
       if (!rulesValidation.isValid) {
         throw new Error(`ルールファイルが無効です: ${rulesValidation.error}`);
       }
-      
+
       rules = loadedRules;
-      logAnalysisEvent('APP_INIT_SUCCESS', { 
+      logAnalysisEvent("APP_INIT_SUCCESS", {
         hasScoring: !!rules.scoring,
-        systemStatus: diagnostics.status 
+        systemStatus: diagnostics.status,
       });
-      
     } catch (error) {
       console.error("Failed to load rules:", error);
-      logAnalysisEvent('APP_INIT_ERROR', { error: error.message });
-      
-      systemStatus = 'error';
-      errorMessage = error instanceof Error 
-        ? error.message 
-        : "ルールファイルの読み込みに失敗しました。ページを再読み込みしてください。";
+      logAnalysisEvent("APP_INIT_ERROR", { error: error.message });
+
+      systemStatus = "error";
+      errorMessage =
+        error instanceof Error
+          ? error.message
+          : "ルールファイルの読み込みに失敗しました。ページを再読み込みしてください。";
     }
   });
 
   async function handleAnalyze(text: string) {
     if (!rules || !text.trim()) return;
-    
+
     isAnalyzing = true;
     errorMessage = "";
     lastAnalysisError = null;
     fallbackMode = false;
-    
+
     try {
-      logAnalysisEvent('ANALYSIS_START', { text: text.slice(0, 20) + '...' });
-      
+      logAnalysisEvent("ANALYSIS_START", { text: text.slice(0, 20) + "..." });
+
       // 少し遅延を追加してリアルタイム感を演出
-      await new Promise(resolve => setTimeout(resolve, 150));
-      
+      await new Promise((resolve) => setTimeout(resolve, 150));
+
       // 安全な分析を試行
       const safeAnalysis = safeAnalyzeWord(text.trim(), rules, false);
-      
+
       if (safeAnalysis.error) {
         // エラーが発生した場合、フォールバック分析を使用
         lastAnalysisError = safeAnalysis.error;
         errorMessage = getUserFriendlyErrorMessage(safeAnalysis.error);
-        
+
         // 軽微なエラーの場合はフォールバック分析を実行
-        if (safeAnalysis.error.code === 'INVALID_INPUT' && text.trim().length > 0) {
+        if (
+          safeAnalysis.error.code === "INVALID_INPUT" &&
+          text.trim().length > 0
+        ) {
           try {
             const fallbackResult = fallbackAnalysis(text.trim());
             analysisResult = {
@@ -100,14 +109,14 @@
                 heavy: 0.5,
                 soft: 0.5,
                 sharp: 0.5,
-                light: 0.5
+                light: 0.5,
               },
-              confidence: 0.3
+              confidence: 0.3,
             } as SoundAnalysisResult;
-            
+
             fallbackMode = true;
             errorMessage = ""; // フォールバック成功時はエラーメッセージをクリア
-            logAnalysisEvent('FALLBACK_ANALYSIS_SUCCESS');
+            logAnalysisEvent("FALLBACK_ANALYSIS_SUCCESS");
           } catch (fallbackError) {
             console.error("Fallback analysis failed:", fallbackError);
             analysisResult = null;
@@ -115,42 +124,49 @@
         } else {
           analysisResult = null;
         }
-        
+
         scoringResult = null;
       } else {
         // 通常の分析が成功
         analysisResult = analyzeSound(text.trim(), rules);
-        
+
         // スコアリング分析（利用可能な場合）
         if (rules.scoring) {
           try {
             const scoringAnalysis = safeAnalyzeWord(text.trim(), rules, true);
-            if (scoringAnalysis.result && 'scoring' in scoringAnalysis.result && scoringAnalysis.result.scoring) {
+            if (
+              scoringAnalysis.result &&
+              "scoring" in scoringAnalysis.result &&
+              scoringAnalysis.result.scoring
+            ) {
               scoringResult = scoringAnalysis.result as ExtendedAnalysisResult;
-              logAnalysisEvent('SCORING_ANALYSIS_SUCCESS');
+              logAnalysisEvent("SCORING_ANALYSIS_SUCCESS");
             } else {
               scoringResult = null;
-              logAnalysisEvent('SCORING_ANALYSIS_SKIPPED');
+              logAnalysisEvent("SCORING_ANALYSIS_SKIPPED");
             }
           } catch (scoringError) {
             console.warn("Scoring analysis failed:", scoringError);
             scoringResult = null;
-            logAnalysisEvent('SCORING_ANALYSIS_ERROR', { error: scoringError.message });
+            logAnalysisEvent("SCORING_ANALYSIS_ERROR", {
+              error: scoringError.message,
+            });
           }
         } else {
           scoringResult = null;
         }
-        
-        logAnalysisEvent('ANALYSIS_SUCCESS');
+
+        logAnalysisEvent("ANALYSIS_SUCCESS");
       }
     } catch (error) {
       console.error("Analysis failed:", error);
-      logAnalysisEvent('ANALYSIS_ERROR', { error: error.message });
-      
-      errorMessage = "予期しないエラーが発生しました。しばらく時間をおいて再度お試しください。";
+      logAnalysisEvent("ANALYSIS_ERROR", { error: error.message });
+
+      errorMessage =
+        "予期しないエラーが発生しました。しばらく時間をおいて再度お試しください。";
       analysisResult = null;
       scoringResult = null;
-      systemStatus = 'error';
+      systemStatus = "error";
     } finally {
       isAnalyzing = false;
     }
@@ -170,13 +186,17 @@
   <header class="app-header">
     <h1 class="app-title">音象徴分析アプリ</h1>
     <p class="app-subtitle">ひらがな・カタカナの音の印象を5軸で分析</p>
-    
+
     <!-- システム状態インジケーター -->
-    {#if systemStatus !== 'healthy'}
-      <div class="system-status" class:warning={systemStatus === 'warning'} class:error={systemStatus === 'error'}>
-        {#if systemStatus === 'warning'}
+    {#if systemStatus !== "healthy"}
+      <div
+        class="system-status"
+        class:warning={systemStatus === "warning"}
+        class:error={systemStatus === "error"}
+      >
+        {#if systemStatus === "warning"}
           ⚠️ システムパフォーマンスに問題があります
-        {:else if systemStatus === 'error'}
+        {:else if systemStatus === "error"}
           ❌ システムエラーが発生しています
         {/if}
       </div>
@@ -193,7 +213,10 @@
   <!-- フォールバックモード通知 -->
   {#if fallbackMode}
     <div class="fallback-notice">
-      <p>📝 簡易分析モードで表示しています。より詳細な分析のためにひらがな・カタカナのみを入力してください。</p>
+      <p>
+        📝
+        簡易分析モードで表示しています。より詳細な分析のためにひらがな・カタカナのみを入力してください。
+      </p>
     </div>
   {/if}
 
@@ -220,16 +243,21 @@
 
     <!-- Results Section -->
     {#if analysisResult && !isAnalyzing}
-      <section class="results-section" class:scoring-mode={showScoring && scoringResult && scoringResult.scoring}>
+      <section
+        class="results-section"
+        class:scoring-mode={showScoring &&
+          scoringResult &&
+          scoringResult.scoring}
+      >
         <!-- Controls -->
         <div class="controls-section">
           {#if scoringResult && scoringResult.scoring}
-            <button 
+            <button
               class="toggle-button"
               class:active={showScoring}
-              on:click={() => showScoring = !showScoring}
+              on:click={() => (showScoring = !showScoring)}
             >
-              {showScoring ? '基本分析を表示' : 'スコア分析を表示'}
+              {showScoring ? "基本分析を表示" : "スコア分析を表示"}
             </button>
           {/if}
         </div>
@@ -237,13 +265,28 @@
         <!-- Summary Comment -->
         <div class="summary-card">
           <h2>総合印象</h2>
-          <p class="summary-text">{showScoring && scoringResult ? scoringResult.summary : analysisResult.summary}</p>
+          <p class="summary-text">
+            {showScoring && scoringResult
+              ? scoringResult.summary
+              : analysisResult.summary}
+          </p>
           <div class="confidence-indicator">
             <span class="confidence-label">信頼度:</span>
             <div class="confidence-bar">
-              <div class="confidence-fill" style="width: {(showScoring && scoringResult ? scoringResult.confidence || 0 : analysisResult.confidence) * 100}%"></div>
+              <div
+                class="confidence-fill"
+                style="width: {(showScoring && scoringResult
+                  ? scoringResult.confidence || 0
+                  : analysisResult.confidence) * 100}%"
+              ></div>
             </div>
-            <span class="confidence-value">{Math.round((showScoring && scoringResult ? scoringResult.confidence || 0 : analysisResult.confidence) * 100)}%</span>
+            <span class="confidence-value"
+              >{Math.round(
+                (showScoring && scoringResult
+                  ? scoringResult.confidence || 0
+                  : analysisResult.confidence) * 100,
+              )}%</span
+            >
           </div>
         </div>
 
@@ -252,18 +295,18 @@
           <!-- スコア表示 -->
           <div class="chart-card">
             <h2>詳細スコア分析</h2>
-            <ScoreDisplay 
+            <ScoreDisplay
               scoringResult={scoringResult.scoring}
               size={400}
               showDetails={true}
             />
           </div>
-          
+
           <!-- スコアリング用レーダーチャート -->
           <div class="score-display-card">
             <h2>スコアレーダーチャート</h2>
             <div class="chart-container">
-              <RadarChart 
+              <RadarChart
                 data={null}
                 scoringData={scoringResult.scoring.categoryScores}
                 confidence={scoringResult.scoring.confidence}
@@ -276,7 +319,7 @@
           <div class="chart-card">
             <h2>印象レーダーチャート</h2>
             <div class="chart-container">
-              <RadarChart 
+              <RadarChart
                 data={analysisResult.impressionScores}
                 scoringData={null}
                 confidence={analysisResult.confidence}
@@ -289,12 +332,12 @@
         <!-- Details -->
         <div class="details-card">
           <h2>詳細分析</h2>
-          
+
           <!-- Phoneme Analysis -->
           {#if analysisResult.phonemeAnalysis}
             <div class="analysis-section">
               <h3>音素分析</h3>
-              
+
               {#if Object.keys(analysisResult.phonemeAnalysis.consonants).length > 0}
                 <div class="phoneme-category">
                   <h4>子音</h4>
@@ -303,7 +346,9 @@
                       <div class="phoneme-group">
                         <span class="phoneme-label">{phoneme}</span>
                         {#each [...new Set(impressions)] as impression}
-                          <span class="impression-tag consonant">{impression}</span>
+                          <span class="impression-tag consonant"
+                            >{impression}</span
+                          >
                         {/each}
                       </div>
                     {/each}
@@ -335,7 +380,9 @@
                       <div class="phoneme-group">
                         <span class="phoneme-label">{phoneme}</span>
                         {#each [...new Set(impressions)] as impression}
-                          <span class="impression-tag special">{impression}</span>
+                          <span class="impression-tag special"
+                            >{impression}</span
+                          >
                         {/each}
                       </div>
                     {/each}
@@ -353,12 +400,17 @@
                 {#each Object.entries(analysisResult.details) as [category, words]}
                   {#if words.length > 0}
                     <div class="structure-group">
-                      <span class="category-label">{
-                        category === 'start' ? '開始音' :
-                        category === 'length' ? '長さ' :
-                        category === 'repetition' ? '繰り返し' :
-                        category
-                      }</span>
+                      <span class="category-label"
+                        >{category === "start"
+                          ? "開始音"
+                          : category === "end"
+                            ? "終了音"
+                            : category === "length"
+                              ? "長さ"
+                              : category === "repetition"
+                                ? "繰り返し"
+                                : category}</span
+                      >
                       {#each [...new Set(words)] as word}
                         <span class="impression-tag structure">{word}</span>
                       {/each}
@@ -376,7 +428,9 @@
     {#if !analysisResult && !isAnalyzing && !input}
       <div class="welcome-message">
         <h2>音象徴分析へようこそ</h2>
-        <p>ひらがな・カタカナで言葉を入力すると、その音の印象を5つの軸で分析します。</p>
+        <p>
+          ひらがな・カタカナで言葉を入力すると、その音の印象を5つの軸で分析します。
+        </p>
         <ul class="feature-list">
           <li>✨ <strong>明るさ</strong> - 音の明暗を測定</li>
           <li>🏋️ <strong>重厚さ</strong> - 音の重みを測定</li>
@@ -393,7 +447,13 @@
   /* Global Styles */
   :global(body) {
     margin: 0;
-    font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, system-ui, -apple-system, sans-serif;
+    font-family:
+      "Hiragino Kaku Gothic ProN",
+      "Hiragino Sans",
+      Meiryo,
+      system-ui,
+      -apple-system,
+      sans-serif;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     min-height: 100vh;
   }
@@ -788,8 +848,12 @@
   }
 
   @keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   /* Responsive Design */
@@ -969,7 +1033,7 @@
 
     .results-section {
       grid-template-columns: 1fr 1fr;
-      grid-template-areas: 
+      grid-template-areas:
         "controls controls"
         "summary chart"
         "details details";
@@ -997,7 +1061,7 @@
   @media (min-width: 1024px) {
     .results-section.scoring-mode {
       grid-template-columns: 1fr 1fr;
-      grid-template-areas: 
+      grid-template-areas:
         "controls controls"
         "summary chart"
         "score-display score-display"
