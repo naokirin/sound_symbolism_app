@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { fade, fly } from 'svelte/transition';
-  import type { CategoryScore } from '../analyzer';
-  import { getCategoryLabel, getRuleLabel } from './labels';
-  import { onMount } from 'svelte';
+  import { fade, fly } from "svelte/transition";
+  import type { CategoryScore } from "../analyzer";
+  import { getCategoryLabel, getRuleLabel } from "./labels";
+  import { onMount } from "svelte";
 
   export let categoryScore: CategoryScore;
   export let visible: boolean = false;
@@ -14,66 +14,67 @@
   let tooltipElement: HTMLElement;
   let viewportWidth = 0;
   let viewportHeight = 0;
-  
+
   onMount(() => {
     const updateViewportSize = () => {
       viewportWidth = window.innerWidth;
       viewportHeight = window.innerHeight;
     };
-    
+
     updateViewportSize();
-    window.addEventListener('resize', updateViewportSize);
-    
+    window.addEventListener("resize", updateViewportSize);
+
     return () => {
-      window.removeEventListener('resize', updateViewportSize);
+      window.removeEventListener("resize", updateViewportSize);
     };
   });
 
   // ツールチップの位置調整（ビューポート基準 + 実際のサイズ取得）
   $: tooltipX = (() => {
     if (!viewportWidth) return x;
-    
+
     // 実際の要素サイズを取得
-    const actualWidth = tooltipElement?.offsetWidth || (viewportWidth <= 480 ? 280 : 320);
+    const actualWidth =
+      tooltipElement?.offsetWidth || (viewportWidth <= 480 ? 280 : 320);
     const padding = 16;
     const minPadding = 8; // 最小マージン
-    
+
     // 画面からはみ出さないよう調整
     let calculatedX = x + padding;
-    
+
     // 右端チェック
     if (calculatedX + actualWidth + minPadding > viewportWidth) {
       calculatedX = x - actualWidth - padding;
     }
-    
+
     // 左端チェック
     if (calculatedX < minPadding) {
       calculatedX = minPadding;
     }
-    
+
     return calculatedX;
   })();
 
   $: tooltipY = (() => {
     if (!viewportHeight) return y;
-    
+
     // 実際の要素サイズを取得
     const actualHeight = tooltipElement?.offsetHeight || 280; // 最大想定高さ
     const padding = 16;
     const minPadding = 8;
-    
+
     let calculatedY = y + padding;
-    
+
     // 下端チェック
     if (calculatedY + actualHeight + minPadding > viewportHeight) {
       calculatedY = y - actualHeight - padding;
     }
-    
+
     // 上端チェック
     if (calculatedY < minPadding) {
       calculatedY = minPadding;
     }
-    
+
     return calculatedY;
   })();
 
@@ -85,11 +86,11 @@
     const vowelRules: string[] = [];
     const structuralRules: string[] = [];
 
-    categoryScore.appliedRules.forEach(rule => {
-      if (rule.startsWith('子音-')) {
-        consonantRules.push(rule.replace('子音-', ''));
-      } else if (rule.startsWith('母音-')) {
-        vowelRules.push(rule.replace('母音-', ''));
+    categoryScore.appliedRules.forEach((rule) => {
+      if (rule.startsWith("子音-")) {
+        consonantRules.push(rule.replace("子音-", ""));
+      } else if (rule.startsWith("母音-")) {
+        vowelRules.push(rule.replace("母音-", ""));
       } else {
         structuralRules.push(getRuleLabel(rule));
       }
@@ -104,20 +105,20 @@
   // スコアレベルの判定
   $: scoreLevel = (() => {
     const percentage = scorePercentage;
-    if (percentage >= 80) return 'very-high';
-    if (percentage >= 60) return 'high';
-    if (percentage >= 40) return 'medium';
-    if (percentage >= 20) return 'low';
-    return 'very-low';
+    if (percentage >= 80) return "very-high";
+    if (percentage >= 60) return "high";
+    if (percentage >= 40) return "medium";
+    if (percentage >= 20) return "low";
+    return "very-low";
   })();
 
   // レベル別の説明
   const levelDescriptions: Record<string, string> = {
-    'very-high': '非常に強い',
-    'high': '強い',
-    'medium': '中程度',
-    'low': '弱い',
-    'very-low': '非常に弱い'
+    "very-high": "非常に強い",
+    high: "強い",
+    medium: "中程度",
+    low: "弱い",
+    "very-low": "非常に弱い",
   };
 
   function formatScore(score: number): string {
@@ -133,7 +134,7 @@
   <div
     class="tooltip-container"
     style="left: {tooltipX}px; top: {tooltipY}px;"
-    transition:fly="{{ y: 10, duration: 200 }}"
+    transition:fly={{ y: 10, duration: 200 }}
   >
     <div class="tooltip-content level-{scoreLevel}" bind:this={tooltipElement}>
       <!-- ヘッダー -->
@@ -164,7 +165,9 @@
         </div>
         <div class="score-row">
           <span class="label">信頼度:</span>
-          <span class="value">{formatPercentage(categoryScore.confidence * 100)}%</span>
+          <span class="value"
+            >{formatPercentage(categoryScore.confidence * 100)}%</span
+          >
         </div>
       </div>
 
@@ -172,7 +175,7 @@
       {#if rulesByType.consonantRules.length > 0 || rulesByType.vowelRules.length > 0}
         <div class="contributing-sounds">
           <h4>寄与音素</h4>
-          
+
           {#if rulesByType.consonantRules.length > 0}
             <div class="sound-group">
               <span class="sound-type">子音:</span>
@@ -183,7 +186,7 @@
               </div>
             </div>
           {/if}
-          
+
           {#if rulesByType.vowelRules.length > 0}
             <div class="sound-group">
               <span class="sound-type">母音:</span>
@@ -209,14 +212,6 @@
         </div>
       {/if}
 
-      <!-- 学術的根拠 -->
-      <div class="academic-note">
-        <p class="note-text">
-          この分析は音韻学・音響学の研究に基づいています。
-          音素の音響特性と印象の相関関係を数値化しています。
-        </p>
-      </div>
-
       <!-- 矢印 -->
       <div class="tooltip-arrow"></div>
     </div>
@@ -238,7 +233,7 @@
     padding: 16px;
     min-width: 280px;
     max-width: 320px;
-    font-family: 'Hiragino Sans', 'Yu Gothic', sans-serif;
+    font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
     font-size: 12px;
     line-height: 1.4;
   }
@@ -268,11 +263,21 @@
     font-size: 12px;
   }
 
-  .level-very-high .score-badge { background: #dc2626; }
-  .level-high .score-badge { background: #ea580c; }
-  .level-medium .score-badge { background: #d97706; }
-  .level-low .score-badge { background: #65a30d; }
-  .level-very-low .score-badge { background: #6b7280; }
+  .level-very-high .score-badge {
+    background: #dc2626;
+  }
+  .level-high .score-badge {
+    background: #ea580c;
+  }
+  .level-medium .score-badge {
+    background: #d97706;
+  }
+  .level-low .score-badge {
+    background: #65a30d;
+  }
+  .level-very-low .score-badge {
+    background: #6b7280;
+  }
 
   .score-details {
     margin-bottom: 12px;
@@ -300,11 +305,26 @@
     font-size: 11px;
   }
 
-  .level-indicator.level-very-high { background: #fecaca; color: #dc2626; }
-  .level-indicator.level-high { background: #fed7aa; color: #ea580c; }
-  .level-indicator.level-medium { background: #fef3c7; color: #d97706; }
-  .level-indicator.level-low { background: #dcfce7; color: #65a30d; }
-  .level-indicator.level-very-low { background: #f3f4f6; color: #6b7280; }
+  .level-indicator.level-very-high {
+    background: #fecaca;
+    color: #dc2626;
+  }
+  .level-indicator.level-high {
+    background: #fed7aa;
+    color: #ea580c;
+  }
+  .level-indicator.level-medium {
+    background: #fef3c7;
+    color: #d97706;
+  }
+  .level-indicator.level-low {
+    background: #dcfce7;
+    color: #65a30d;
+  }
+  .level-indicator.level-very-low {
+    background: #f3f4f6;
+    color: #6b7280;
+  }
 
   .contributing-sounds,
   .structural-factors {
@@ -493,7 +513,7 @@
       font-size: 9px;
     }
   }
-  
+
   /* 極小画面対応 */
   @media (max-width: 360px) {
     .tooltip-content {
@@ -502,11 +522,11 @@
       padding: 10px;
       font-size: 10px;
     }
-    
+
     .category-title {
       font-size: 12px;
     }
-    
+
     .score-badge {
       font-size: 10px;
       padding: 3px 6px;

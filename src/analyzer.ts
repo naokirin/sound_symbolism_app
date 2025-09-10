@@ -181,9 +181,25 @@ export interface ScoringRule {
 
 export interface ExtendedRules extends Rules {
   scoring?: {
-    impressions: Record<string, ScoringRule[]>;
-    phonetic: Record<string, ScoringRule[]>;
-    structural: Record<string, ScoringRule[]>;
+    phoneme: {
+      consonants: Record<string, Record<string, ScoringRule>>;
+      vowels: Record<string, Record<string, ScoringRule>>;
+    };
+    structure: {
+      repetition: {
+        double: Record<string, ScoringRule>;
+        triple_or_more: Record<string, ScoringRule>;
+      };
+      ending: {
+        vowel: Record<string, ScoringRule>;
+        n: Record<string, ScoringRule>;
+      };
+      length: {
+        short: Record<string, ScoringRule>;
+        medium: Record<string, ScoringRule>;
+        long: Record<string, ScoringRule>;
+      };
+    };
   };
 }
 
@@ -399,26 +415,6 @@ export function analyzePhonemes(text: string, rules: Rules): PhonemeAnalysis {
   return result;
 }
 
-// ひらがな→簡易ローマ字マッピング（既存のanalyzeWordで使用）
-const mapping: Record<string, string> = {
-  "あ": "a", "い": "i", "う": "u", "え": "e", "お": "o",
-  "か": "k", "き": "k", "く": "k", "け": "k", "こ": "k",
-  "さ": "s", "し": "s", "す": "s", "せ": "s", "そ": "s",
-  "た": "t", "ち": "t", "つ": "t", "て": "t", "と": "t",
-  "な": "n", "に": "n", "ぬ": "n", "ね": "n", "の": "n",
-  "は": "h", "ひ": "h", "ふ": "h", "へ": "h", "ほ": "h",
-  "ま": "m", "み": "m", "む": "m", "め": "m", "も": "m",
-  "ら": "r", "り": "r", "る": "r", "れ": "r", "ろ": "r",
-  "わ": "w", "を": "w",
-  "や": "y", "ゆ": "y", "よ": "y",
-  "ん": "n", "っ": "っ", "ー": "ー",
-  // 小文字（捨て仮名・拗音構成要素）も追加
-  "ぁ": "a", "ぃ": "i", "ぅ": "u", "ぇ": "e", "ぉ": "o",
-  "ゃ": "y", "ゅ": "y", "ょ": "y",
-  // カタカナの小文字
-  "ァ": "a", "ィ": "i", "ゥ": "u", "ェ": "e", "ォ": "o",
-  "ャ": "y", "ュ": "y", "ョ": "y", "ッ": "っ"
-};
 // パフォーマンス最適化機能
 // キャッシュとメモ化の実装
 
@@ -1108,7 +1104,7 @@ function calculateStructuralScore(
   }
 
   // 長さの分析
-  let lengthCategory: string;
+  let lengthCategory: 'short' | 'medium' | 'long';
   if (text.length <= 2) {
     lengthCategory = 'short';
   } else if (text.length <= 4) {
@@ -1179,17 +1175,38 @@ export function analyzeWord(
       return baseResult;
     }
 
-    const startChar = normalizedWord[0];
-    const endChar = normalizedWord[normalizedWord.length - 1];
-    const startSymbol = mapping[startChar];
-    const endSymbol = mapping[endChar];
+    // 音素分析を使用して開始音と終了音を取得
+    const phonemeAnalysis = memoizedAnalyzePhonemes(normalizedWord, rules);
+    
+    // 開始音の分析（最初の文字から音素を抽出）
+    const romaji = toKunreiRomaji(normalizedWord);
+    const firstChar = romaji[0];
+    const lastChar = romaji[romaji.length - 1];
 
-    // 開始音
-    if (rules.start.consonants[startSymbol]) details.start.push(...rules.start.consonants[startSymbol]);
-    if (rules.start.vowels[startSymbol]) details.start.push(...rules.start.vowels[startSymbol]);
+    // 開始音: 子音と母音の両方を確認
+    if (rules.start.consonants[firstChar]) {
+      details.start.push(...rules.start.consonants[firstChar]);
+    }
+    if (rules.start.vowels[firstChar]) {
+      details.start.push(...rules.start.vowels[firstChar]);
+    }
 
-    // 終了音
-    if (rules.structure.ending[endSymbol]) details.end.push(...rules.structure.ending[endSymbol]);
+    // phonemeAnalysisからも開始音を取得
+    for (const [phoneme, impressions] of Object.entries(phonemeAnalysis.consonants)) {
+      if (impressions.length > 0 && rules.start.consonants[phoneme]) {
+        details.start.push(...rules.start.consonants[phoneme]);
+      }
+    }
+    for (const [phoneme, impressions] of Object.entries(phonemeAnalysis.vowels)) {
+      if (impressions.length > 0 && rules.start.vowels[phoneme]) {
+        details.start.push(...rules.start.vowels[phoneme]);
+      }
+    }
+
+    // 終了音: 最後の文字から音素を確認
+    if (rules.structure.ending[lastChar]) {
+      details.end.push(...rules.structure.ending[lastChar]);
+    }
 
     // 長さ
     if (normalizedWord.length <= 2) details.length.push(...rules.structure.length.short);
@@ -1199,6 +1216,11 @@ export function analyzeWord(
     // 繰り返し
     const unique = new Set(normalizedWord.split(""));
     if (unique.size <= normalizedWord.length / 2) details.repetition.push(...rules.structure.repetition.double);
+
+    // 重複を除去
+    Object.keys(details).forEach(key => {
+      details[key] = [...new Set(details[key])];
+    });
 
     // 総合コメント生成
     const summaryParts: string[] = [];
