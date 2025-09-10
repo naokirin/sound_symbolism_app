@@ -50,6 +50,21 @@
     return (confidence * 100).toFixed(0);
   }
 
+  // ルールの種別を判定して詳細分析のタグ色と合わせる
+  function getRuleType(rule: string): string {
+    if (rule === '子音-n') {
+      return 'special';
+    }
+    if (rule.includes('子音')) {
+      return 'consonant';
+    } else if (rule.includes('母音')) {
+      return 'vowel';
+    } else if (rule.includes('special')) {
+      return 'special';
+    }
+    return 'structure'; // デフォルト
+  }
+
   // マウス位置とコンテナサイズの更新
   onMount(() => {
     updateContainerRect();
@@ -297,7 +312,7 @@
         <h4>適用されたルール</h4>
         <div class="applied-rules-list">
           {#each [...new Set(scoringResult.categoryScores.flatMap(cat => cat.appliedRules))].filter(rule => rule !== undefined && rule !== null && rule !== '') as rule}
-            <span class="rule-tag">{getRuleLabel(rule)}</span>
+            <span class="rule-tag {getRuleType(rule)}">{getRuleLabel(rule)}</span>
           {/each}
         </div>
       </div>
@@ -465,13 +480,35 @@
   }
 
   .rule-tag {
-    background: #e8f4fd;
-    color: #1976d2;
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.8rem;
     font-weight: 500;
-    border: 1px solid #bbdefb;
+    border: 1px solid transparent;
+  }
+
+  .rule-tag.consonant {
+    background: #dbeafe;
+    color: #1e40af;
+    border-color: #bfdbfe;
+  }
+
+  .rule-tag.vowel {
+    background: #fef3c7;
+    color: #d97706;
+    border-color: #fde68a;
+  }
+
+  .rule-tag.special {
+    background: #ecfdf5;
+    color: #065f46;
+    border-color: #a7f3d0;
+  }
+
+  .rule-tag.structure {
+    background: #f3e8ff;
+    color: #7c3aed;
+    border-color: #ddd6fe;
   }
 
   .score-breakdown {
@@ -672,6 +709,33 @@
 
     .category-score {
       margin-top: 4px;
+    }
+  }
+
+  /* ダークモード対応 */
+  @media (prefers-color-scheme: dark) {
+    .rule-tag.consonant {
+      background: #1e3a8a;
+      color: #93c5fd;
+      border-color: #3b82f6;
+    }
+
+    .rule-tag.vowel {
+      background: #92400e;
+      color: #fbbf24;
+      border-color: #f59e0b;
+    }
+
+    .rule-tag.special {
+      background: #064e3b;
+      color: #6ee7b7;
+      border-color: #10b981;
+    }
+
+    .rule-tag.structure {
+      background: #581c87;
+      color: #c4b5fd;
+      border-color: #8b5cf6;
     }
   }
 </style>

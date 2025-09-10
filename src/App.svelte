@@ -181,7 +181,7 @@
   }
 
   function getTopCategory(categoryScores) {
-    if (!categoryScores || categoryScores.length === 0) return '';
+    if (!categoryScores || categoryScores.length === 0) return "";
     // score / maxScore で正規化して比較
     const topCategory = categoryScores.reduce((max, cat) => {
       const normScore = cat.score / cat.maxScore;
@@ -272,7 +272,12 @@
             <div class="summary-block">
               <h3>スコア概要</h3>
               <p class="summary-text">
-                総合スコアは <strong>{Math.round(scoringResult.scoring.normalizedScore * 100)}</strong> 点です。
+                総合スコアは <strong
+                  >{Math.round(
+                    scoringResult.scoring.normalizedScore * 100,
+                  )}</strong
+                >
+                点です。
                 {#if scoringResult.scoring.categoryScores.length > 0}
                   {`特に「${getTopCategory(scoringResult.scoring.categoryScores)}」の印象が強く出ています。`}
                 {/if}
@@ -764,15 +769,15 @@
   }
 
   .impression-tag.special {
-    background: #f3e8ff;
-    color: #7c3aed;
-    border-color: #ddd6fe;
-  }
-
-  .impression-tag.structure {
     background: #ecfdf5;
     color: #065f46;
     border-color: #a7f3d0;
+  }
+
+  .impression-tag.structure {
+    background: #f3e8ff;
+    color: #7c3aed;
+    border-color: #ddd6fe;
   }
 
   /* Welcome Message */

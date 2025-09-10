@@ -1183,23 +1183,23 @@ export function analyzeWord(
     const firstChar = romaji[0];
     const lastChar = romaji[romaji.length - 1];
 
-    // 開始音: 子音と母音の両方を確認
+    // 開始音: 最初の文字のみを対象として音素分析
     if (rules.start.consonants[firstChar]) {
       details.start.push(...rules.start.consonants[firstChar]);
+      
+      // phonemeAnalysisから追加の印象を取得（最初の文字のみ）
+      const firstPhoneme = phonemeAnalysis.consonants[firstChar];
+      if (firstPhoneme && firstPhoneme.length > 0) {
+        details.start.push(...firstPhoneme);
+      }
     }
     if (rules.start.vowels[firstChar]) {
       details.start.push(...rules.start.vowels[firstChar]);
-    }
-
-    // phonemeAnalysisからも開始音を取得
-    for (const [phoneme, impressions] of Object.entries(phonemeAnalysis.consonants)) {
-      if (impressions.length > 0 && rules.start.consonants[phoneme]) {
-        details.start.push(...rules.start.consonants[phoneme]);
-      }
-    }
-    for (const [phoneme, impressions] of Object.entries(phonemeAnalysis.vowels)) {
-      if (impressions.length > 0 && rules.start.vowels[phoneme]) {
-        details.start.push(...rules.start.vowels[phoneme]);
+      
+      // phonemeAnalysisから追加の印象を取得（最初の文字のみ）
+      const firstPhoneme = phonemeAnalysis.vowels[firstChar];
+      if (firstPhoneme && firstPhoneme.length > 0) {
+        details.start.push(...firstPhoneme);
       }
     }
 
