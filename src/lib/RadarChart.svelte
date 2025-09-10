@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CategoryScore } from '../analyzer';
+  import type { CategoryScore } from "../analyzer";
 
   // 従来の印象分析データ型
   export let data: {
@@ -9,10 +9,10 @@
     sharp?: number;
     light?: number;
   } | null = null;
-  
+
   // 新しいスコアリング結果データ型
   export let scoringData: CategoryScore[] | null = null;
-  
+
   export let confidence: number = 1;
   export let size: number = 300;
 
@@ -20,16 +20,16 @@
 
   // カテゴリ名の日本語マッピング
   const categoryLabels: Record<string, string> = {
-    bright: '明るさ',
-    heavy: '重厚さ',
-    soft: '柔らかさ',
-    sharp: '鋭さ',
-    light: '軽やかさ',
-    brightness: '明るさ',
-    heaviness: '重厚さ',
-    softness: '柔らかさ',
-    sharpness: '鋭さ',
-    hardness: '硬さ'
+    bright: "明るさ",
+    heavy: "重厚さ",
+    soft: "柔らかさ",
+    sharp: "鋭さ",
+    light: "軽やかさ",
+    brightness: "明るさ",
+    heaviness: "重厚さ",
+    softness: "柔らかさ",
+    sharpness: "鋭さ",
+    hardness: "硬さ",
   };
 
   // 動的軸生成：スコアリングデータがある場合はそれを使用、なければ従来の5軸
@@ -41,16 +41,16 @@
         key: category.category,
         label: categoryLabels[category.category] || category.category,
         angle: index * angleStep,
-        scoreData: category
+        scoreData: category,
       }));
     } else if (data) {
       // 従来の5軸設定
       return [
-        { key: 'bright', label: '明るさ', angle: 0 },      // 12時
-        { key: 'sharp', label: '鋭さ', angle: 72 },        // 2時24分
-        { key: 'light', label: '軽やかさ', angle: 144 },   // 4時48分
-        { key: 'soft', label: '柔らかさ', angle: 216 },    // 7時12分
-        { key: 'heavy', label: '重厚さ', angle: 288 }       // 9時36分
+        { key: "bright", label: "明るさ", angle: 0 }, // 12時
+        { key: "sharp", label: "鋭さ", angle: 72 }, // 2時24分
+        { key: "light", label: "軽やかさ", angle: 144 }, // 4時48分
+        { key: "soft", label: "柔らかさ", angle: 216 }, // 7時12分
+        { key: "heavy", label: "重厚さ", angle: 288 }, // 9時36分
       ];
     } else {
       return [];
@@ -62,19 +62,19 @@
 
   // 角度をラジアンに変換し、座標を計算
   function getCoordinates(angle: number, radius: number) {
-    const rad = (angle - 90) * Math.PI / 180; // 12時を0度にするために-90度
+    const rad = ((angle - 90) * Math.PI) / 180; // 12時を0度にするために-90度
     return {
       x: center + radius * Math.cos(rad),
-      y: center + radius * Math.sin(rad)
+      y: center + radius * Math.sin(rad),
     };
   }
 
   // データポイントの座標を計算
-  $: dataPoints = axes.map(axis => {
+  $: dataPoints = axes.map((axis) => {
     let value: number;
     let normalizedValue: number;
-    
-    if (scoringData && 'scoreData' in axis) {
+
+    if (scoringData && "scoreData" in axis) {
       // スコアリングデータの場合：0-1の正規化スコアを使用
       value = axis.scoreData.score / axis.scoreData.maxScore;
       normalizedValue = Math.max(0, Math.min(1, value)); // 0から1にクランプ
@@ -87,39 +87,44 @@
       value = 0;
       normalizedValue = 0;
     }
-    
+
     const radius = maxRadius * normalizedValue;
     return {
       ...axis,
-      value: scoringData ? value : (value || 0), // 元の値を保持
+      value: scoringData ? value : value || 0, // 元の値を保持
       normalizedValue,
-      ...getCoordinates(axis.angle, radius)
+      ...getCoordinates(axis.angle, radius),
     };
   });
 
   // グリッドライン用の座標
-  $: gridLevels = [0.2, 0.4, 0.6, 0.8, 1.0].map(level => 
-    axes.map(axis => getCoordinates(axis.angle, maxRadius * level))
+  $: gridLevels = [0.2, 0.4, 0.6, 0.8, 1.0].map((level) =>
+    axes.map((axis) => getCoordinates(axis.angle, maxRadius * level)),
   );
 
   // データパスを生成
-  $: dataPath = dataPoints.map((point, index) => 
-    `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`
-  ).join(' ') + ' Z';
+  $: dataPath =
+    dataPoints
+      .map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`)
+      .join(" ") + " Z";
 
   // 軸ラベルの座標
-  $: axisLabels = axes.map(axis => ({
+  $: axisLabels = axes.map((axis) => ({
     ...axis,
-    ...getCoordinates(axis.angle, maxRadius + 30)
+    ...getCoordinates(axis.angle, maxRadius + 30),
   }));
 </script>
 
 <div class="radar-chart-container">
-  <svg viewBox="0 0 {size} {size}" preserveAspectRatio="xMidYMid meet" class="radar-chart-svg">
+  <svg
+    viewBox="0 0 {size} {size}"
+    preserveAspectRatio="xMidYMid meet"
+    class="radar-chart-svg"
+  >
     <!-- グリッドライン -->
     {#each gridLevels as level, levelIndex}
       <polygon
-        points={level.map(point => `${point.x},${point.y}`).join(' ')}
+        points={level.map((point) => `${point.x},${point.y}`).join(" ")}
         class="grid-line grid-level-{levelIndex + 1}"
         fill="none"
         stroke="var(--grid-color, #e0e0e0)"
@@ -165,10 +170,10 @@
         role="button"
         tabindex="0"
         aria-label="{point.label}: {point.value.toFixed(2)}"
-        on:mouseenter={() => hoveredAxis = point.key}
-        on:mouseleave={() => hoveredAxis = null}
-        on:focus={() => hoveredAxis = point.key}
-        on:blur={() => hoveredAxis = null}
+        on:mouseenter={() => (hoveredAxis = point.key)}
+        on:mouseleave={() => (hoveredAxis = null)}
+        on:focus={() => (hoveredAxis = point.key)}
+        on:blur={() => (hoveredAxis = null)}
       />
     {/each}
 
@@ -186,10 +191,10 @@
         role="button"
         tabindex="0"
         aria-label="軸ラベル: {label.label}"
-        on:mouseenter={() => hoveredAxis = label.key}
-        on:mouseleave={() => hoveredAxis = null}
-        on:focus={() => hoveredAxis = label.key}
-        on:blur={() => hoveredAxis = null}
+        on:mouseenter={() => (hoveredAxis = label.key)}
+        on:mouseleave={() => (hoveredAxis = null)}
+        on:focus={() => (hoveredAxis = label.key)}
+        on:blur={() => (hoveredAxis = null)}
       >
         {label.label}
       </text>
@@ -197,7 +202,7 @@
 
     <!-- 中心のスコア値表示 -->
     {#if hoveredAxis}
-      {@const hoveredData = dataPoints.find(p => p.key === hoveredAxis)}
+      {@const hoveredData = dataPoints.find((p) => p.key === hoveredAxis)}
       {#if hoveredData}
         <text
           x={center}
@@ -217,16 +222,16 @@
 
   <!-- ツールチップ -->
   {#if hoveredAxis}
-    {@const hoveredPoint = dataPoints.find(p => p.key === hoveredAxis)}
+    {@const hoveredPoint = dataPoints.find((p) => p.key === hoveredAxis)}
     {#if hoveredPoint}
       <div class="tooltip" style="--confidence: {confidence}">
-        <strong>{hoveredPoint.label}</strong><br>
-        {#if scoringData && 'scoreData' in hoveredPoint}
-          スコア: {(hoveredPoint.value * 100).toFixed(1)}%<br>
-          信頼度: {(hoveredPoint.scoreData.confidence * 100).toFixed(0)}%<br>
+        <strong>{hoveredPoint.label}</strong><br />
+        {#if scoringData && "scoreData" in hoveredPoint}
+          スコア: {(hoveredPoint.value * 100).toFixed(1)}%<br />
+          信頼度: {(hoveredPoint.scoreData.confidence * 100).toFixed(0)}%<br />
           適用ルール: {hoveredPoint.scoreData.appliedRules.length}個
         {:else}
-          スコア: {hoveredPoint.value.toFixed(2)}<br>
+          スコア: {hoveredPoint.value.toFixed(2)}<br />
           信頼度: {(confidence * 100).toFixed(0)}%
         {/if}
       </div>
@@ -243,14 +248,6 @@
     margin: 20px auto;
     padding: 20px;
     background: white;
-    border-radius: 12px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    transition: box-shadow 0.3s ease;
-  }
-
-  .radar-chart-container:hover {
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
   }
 
   /* IE11 フォールバック */
@@ -278,7 +275,7 @@
       padding-bottom: 0;
       aspect-ratio: 1 / 1;
     }
-    
+
     .radar-chart-svg {
       position: static;
     }
@@ -331,11 +328,11 @@
       padding: 16px;
       margin: 16px auto;
     }
-    
+
     .axis-label {
       font-size: 10px;
     }
-    
+
     .tooltip {
       font-size: 10px;
       padding: 6px 8px;
@@ -349,11 +346,11 @@
       padding: 20px;
       margin: 20px auto;
     }
-    
+
     .axis-label {
       font-size: 12px;
     }
-    
+
     .tooltip {
       font-size: 12px;
       padding: 8px 12px;
@@ -363,21 +360,20 @@
   /* PC対応 */
   @media (min-width: 1024px) {
     .radar-chart-container {
-      max-width: 400px;
       padding: 24px;
       margin: 24px auto;
     }
-    
+
     .axis-label {
       font-size: 12px;
     }
-    
+
     .axis-label:hover,
     .axis-label.hovered {
       font-size: 14px;
       font-weight: bold;
     }
-    
+
     .tooltip {
       font-size: 12px;
       padding: 8px 12px;
@@ -403,7 +399,7 @@
       --data-stroke: rgb(96, 165, 250);
       --label-color: #e5e5e5;
     }
-    
+
     .tooltip {
       background: #1f2937;
       color: #e5e5e5;

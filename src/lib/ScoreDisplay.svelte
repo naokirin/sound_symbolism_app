@@ -3,7 +3,12 @@
   import { fade, scale } from "svelte/transition";
   import type { ScoringResult, CategoryScore } from "../analyzer";
   import ScoreTooltip from "./ScoreTooltip.svelte";
-  import { categoryLabels, ruleLabels, getCategoryLabel, getRuleLabel } from "./labels";
+  import {
+    categoryLabels,
+    ruleLabels,
+    getCategoryLabel,
+    getRuleLabel,
+  } from "./labels";
 
   export let scoringResult: ScoringResult;
   export let size: number = 300;
@@ -52,17 +57,17 @@
 
   // ルールの種別を判定して詳細分析のタグ色と合わせる
   function getRuleType(rule: string): string {
-    if (rule === '子音-n') {
-      return 'special';
+    if (rule === "子音-n") {
+      return "special";
     }
-    if (rule.includes('子音')) {
-      return 'consonant';
-    } else if (rule.includes('母音')) {
-      return 'vowel';
-    } else if (rule.includes('special')) {
-      return 'special';
+    if (rule.includes("子音")) {
+      return "consonant";
+    } else if (rule.includes("母音")) {
+      return "vowel";
+    } else if (rule.includes("special")) {
+      return "special";
     }
-    return 'structure'; // デフォルト
+    return "structure"; // デフォルト
   }
 
   // マウス位置とコンテナサイズの更新
@@ -132,68 +137,70 @@
   aria-label="スコア分析結果"
 >
   <!-- 総合スコア表示 -->
-  <div class="overall-score">
-    <div class="chart-container">
-      <svg
-        viewBox="0 0 {size} {size}"
-        preserveAspectRatio="xMidYMid meet"
-        class="donut-chart"
-      >
-        <!-- 背景円 -->
-        <circle
-          cx={center}
-          cy={center}
-          r={radius}
-          fill="none"
-          stroke="#ecf0f1"
-          stroke-width={strokeWidth}
-        />
-
-        <!-- スコア円 -->
-        <circle
-          cx={center}
-          cy={center}
-          r={radius}
-          fill="none"
-          stroke="#2ecc71"
-          stroke-width={strokeWidth}
-          stroke-dasharray={circumference}
-          stroke-dashoffset={scoreOffset}
-          stroke-linecap="round"
-          transform="rotate(-90 {center} {center})"
-          class="score-circle"
-        />
-
-        <!-- 中央のスコア表示 -->
-        <text
-          x={center}
-          y={center - 10}
-          text-anchor="middle"
-          class="score-text"
+  {#if !showDetails}
+    <div class="overall-score">
+      <div class="chart-container">
+        <svg
+          viewBox="0 0 {size} {size}"
+          preserveAspectRatio="xMidYMid meet"
+          class="donut-chart"
         >
-          {formatScore(scoringResult.normalizedScore)}%
-        </text>
+          <!-- 背景円 -->
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke="#ecf0f1"
+            stroke-width={strokeWidth}
+          />
 
-        <text
-          x={center}
-          y={center + 15}
-          text-anchor="middle"
-          class="score-label"
-        >
-          総合スコア
-        </text>
+          <!-- スコア円 -->
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke="#2ecc71"
+            stroke-width={strokeWidth}
+            stroke-dasharray={circumference}
+            stroke-dashoffset={scoreOffset}
+            stroke-linecap="round"
+            transform="rotate(-90 {center} {center})"
+            class="score-circle"
+          />
 
-        <text
-          x={center}
-          y={center + 35}
-          text-anchor="middle"
-          class="confidence-text"
-        >
-          信頼度: {formatConfidence(scoringResult.confidence)}%
-        </text>
-      </svg>
+          <!-- 中央のスコア表示 -->
+          <text
+            x={center}
+            y={center - 10}
+            text-anchor="middle"
+            class="score-text"
+          >
+            {formatScore(scoringResult.normalizedScore)}%
+          </text>
+
+          <text
+            x={center}
+            y={center + 15}
+            text-anchor="middle"
+            class="score-label"
+          >
+            総合スコア
+          </text>
+
+          <text
+            x={center}
+            y={center + 35}
+            text-anchor="middle"
+            class="confidence-text"
+          >
+            信頼度: {formatConfidence(scoringResult.confidence)}%
+          </text>
+        </svg>
+      </div>
     </div>
-  </div>
+  {/if}
 
   {#if showDetails}
     <!-- カテゴリフィルター -->
@@ -311,12 +318,17 @@
       <div class="applied-rules-section">
         <h4>適用されたルール</h4>
         <div class="applied-rules-list">
-          {#each [...new Set(scoringResult.categoryScores.flatMap(cat => cat.appliedRules))].filter(rule => rule !== undefined && rule !== null && rule !== '') as rule}
-            <span class="rule-tag {getRuleType(rule)}">{getRuleLabel(rule)}</span>
+          {#each [...new Set(scoringResult.categoryScores.flatMap((cat) => cat.appliedRules))].filter((rule) => rule !== undefined && rule !== null && rule !== "") as rule}
+            <span class="rule-tag {getRuleType(rule)}"
+              >{getRuleLabel(rule)}</span
+            >
           {/each}
         </div>
       </div>
     </div>
+  {:else}
+    <!-- showDetails=falseの場合は総合スコアのみ表示（ドーナツチャートのみ） -->
+    <!-- この場合、上の.overall-scoreのみが表示される -->
   {/if}
 
   <!-- ツールチップ -->
@@ -334,13 +346,24 @@
 
 <style>
   .score-display {
-    max-width: 450px;
     margin: 20px auto;
     font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
     background: white;
     border-radius: 12px;
     padding: 20px;
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  }
+
+  /* showDetails=falseの場合のスタイリング */
+  .score-display:not(:has([data-show-details="true"])) {
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .score-display:not(:has([data-show-details="true"])) .overall-score {
+    margin-bottom: 0;
   }
 
   .overall-score {
@@ -352,7 +375,6 @@
   .chart-container {
     position: relative;
     width: 100%;
-    max-width: 250px;
     margin: 0 auto;
     aspect-ratio: 1 / 1;
   }

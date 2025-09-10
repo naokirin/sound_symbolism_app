@@ -309,24 +309,44 @@
           </div>
         </div>
 
-        <!-- 統合分析チャート -->
-        <div class="analysis-chart-card card">
-          <h2>分析結果</h2>
-          <div class="chart-container">
-            <RadarChart
-              data={scoringResult ? null : analysisResult.impressionScores}
-              scoringData={scoringResult?.scoring?.categoryScores || null}
-              confidence={scoringResult?.scoring?.confidence ||
-                analysisResult.confidence}
-              size={Math.min(350, window.innerWidth - 60)}
-            />
+        <!-- 統合分析・詳細スコア表示 -->
+        <div class="analysis-results-card card">
+          <h2>分析結果と詳細スコア</h2>
+          <div class="analysis-content">
+            <!-- RadarChart -->
+            <div class="analysis-chart-section">
+              <h3>音象徴分析</h3>
+              <div class="chart-container">
+                <RadarChart
+                  data={scoringResult ? null : analysisResult.impressionScores}
+                  scoringData={scoringResult?.scoring?.categoryScores || null}
+                  confidence={scoringResult?.scoring?.confidence ||
+                    analysisResult.confidence}
+                  size={Math.min(350, window.innerWidth - 60)}
+                />
+              </div>
+            </div>
+
+            <!-- ScoreDisplay (ドーナツチャートのみ) -->
+            {#if scoringResult && scoringResult.scoring}
+              <div class="detailed-score-section">
+                <h3>詳細スコア</h3>
+                <div class="score-container">
+                  <ScoreDisplay
+                    scoringResult={scoringResult.scoring}
+                    size={Math.min(400, window.innerWidth - 80)}
+                    showDetails={false}
+                  />
+                </div>
+              </div>
+            {/if}
           </div>
         </div>
 
-        <!-- Detailed Score Display (if available) -->
+        <!-- カテゴリフィルターとスコア表示 -->
         {#if scoringResult && scoringResult.scoring}
-          <div class="detailed-score-card card">
-            <h2>詳細スコア</h2>
+          <div class="category-analysis-card card">
+            <h2>カテゴリ分析</h2>
             <ScoreDisplay
               scoringResult={scoringResult.scoring}
               size={Math.min(400, window.innerWidth - 80)}
@@ -606,8 +626,8 @@
   }
 
   .summary-card h2,
-  .analysis-chart-card h2,
-  .detailed-score-card h2,
+  .analysis-results-card h2,
+  .category-analysis-card h2,
   .details-card h2 {
     margin: 0 0 16px 0;
     font-size: 1.25rem;
@@ -673,8 +693,38 @@
     margin-bottom: 0;
   }
 
+  /* Analysis Results Layout */
+  .analysis-content {
+    display: grid;
+    gap: 24px;
+    grid-template-columns: 1fr;
+  }
+
+  .analysis-chart-section,
+  .detailed-score-section {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .analysis-chart-section h3,
+  .detailed-score-section h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #4a5568;
+    margin: 0 0 16px 0;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #e5e7eb;
+  }
+
   /* Chart Container */
   .chart-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px 0;
+  }
+
+  .score-container {
     display: flex;
     justify-content: center;
     align-items: center;
@@ -911,11 +961,17 @@
     }
 
     .summary-card h2,
-    .analysis-chart-card h2,
-    .detailed-score-card h2,
+    .analysis-results-card h2,
+    .category-analysis-card h2,
     .details-card h2,
     .welcome-message h2 {
       color: #f9fafb;
+    }
+
+    .analysis-chart-section h3,
+    .detailed-score-section h3 {
+      color: #f9fafb;
+      border-bottom-color: #374151;
     }
 
     .summary-text,
@@ -994,7 +1050,6 @@
     }
 
     .results-section {
-      grid-template-columns: 1fr 1fr;
       gap: 24px;
     }
 
@@ -1002,13 +1057,16 @@
       grid-column: 1 / -1;
     }
 
-    .analysis-chart-card {
-      grid-column: 1;
-    }
-
-    .detailed-score-card,
+    .analysis-results-card,
+    .category-analysis-card,
     .details-card {
       grid-column: 1 / -1;
+    }
+
+    /* タブレットでは縦積み */
+    .analysis-content {
+      grid-template-columns: 1fr;
+      gap: 20px;
     }
   }
 
@@ -1019,11 +1077,11 @@
     }
 
     .results-section {
-      grid-template-columns: 1fr 1fr;
+      display: grid;
       grid-template-areas:
         "summary summary"
-        "analysis-chart analysis-chart"
-        "detailed-score detailed-score"
+        "analysis-results analysis-results"
+        "category-analysis category-analysis"
         "details details";
       gap: 32px;
     }
@@ -1032,16 +1090,29 @@
       grid-area: summary;
     }
 
-    .analysis-chart-card {
-      grid-area: analysis-chart;
+    .analysis-results-card {
+      grid-area: analysis-results;
     }
 
-    .detailed-score-card {
-      grid-area: detailed-score;
+    .category-analysis-card {
+      grid-area: category-analysis;
     }
 
     .details-card {
       grid-area: details;
+    }
+
+    /* PC幅では横並び表示 */
+    .analysis-content {
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+
+    /* PC表示でのチャートサイズ調整 */
+    .chart-container,
+    .score-container {
+      padding: 16px 0;
     }
   }
 </style>
