@@ -27,7 +27,6 @@
   let scoringResult: ExtendedAnalysisResult | null = null;
   let isAnalyzing = false;
   let errorMessage = "";
-  let showScoring = false; // スコア表示トグル
   let systemStatus: "healthy" | "warning" | "error" = "healthy";
   let fallbackMode = false;
   let lastAnalysisError: AnalysisError | null = null;
@@ -243,46 +242,26 @@
 
     <!-- Results Section -->
     {#if analysisResult && !isAnalyzing}
-      <section
-        class="results-section"
-        class:scoring-mode={showScoring &&
-          scoringResult &&
-          scoringResult.scoring}
-      >
-        <!-- Controls -->
-        <div class="controls-section">
-          {#if scoringResult && scoringResult.scoring}
-            <button
-              class="toggle-button"
-              class:active={showScoring}
-              on:click={() => (showScoring = !showScoring)}
-            >
-              {showScoring ? "基本分析を表示" : "スコア分析を表示"}
-            </button>
-          {/if}
-        </div>
-
+      <section class="results-section">
         <!-- Summary Comment -->
-        <div class="summary-card">
+        <div class="summary-card card">
           <h2>総合印象</h2>
           <p class="summary-text">
-            {showScoring && scoringResult
-              ? scoringResult.summary
-              : analysisResult.summary}
+            {scoringResult ? scoringResult.summary : analysisResult.summary}
           </p>
           <div class="confidence-indicator">
             <span class="confidence-label">信頼度:</span>
             <div class="confidence-bar">
               <div
                 class="confidence-fill"
-                style="width: {(showScoring && scoringResult
+                style="width: {(scoringResult
                   ? scoringResult.confidence || 0
                   : analysisResult.confidence) * 100}%"
               ></div>
             </div>
             <span class="confidence-value"
               >{Math.round(
-                (showScoring && scoringResult
+                (scoringResult
                   ? scoringResult.confidence || 0
                   : analysisResult.confidence) * 100,
               )}%</span
@@ -290,47 +269,48 @@
           </div>
         </div>
 
-        <!-- Chart Display -->
-        {#if showScoring && scoringResult && scoringResult.scoring}
-          <!-- スコア表示 -->
-          <div class="chart-card">
-            <h2>詳細スコア分析</h2>
-            <ScoreDisplay
-              scoringResult={scoringResult.scoring}
-              size={400}
-              showDetails={true}
+        <!-- Basic Analysis: Radar Chart -->
+        <div class="basic-analysis-card card">
+          <h2>基本分析</h2>
+          <div class="chart-container">
+            <RadarChart
+              data={analysisResult.impressionScores}
+              scoringData={null}
+              confidence={analysisResult.confidence}
+              size={Math.min(300, window.innerWidth - 80)}
             />
           </div>
+        </div>
 
-          <!-- スコアリング用レーダーチャート -->
-          <div class="score-display-card">
+        <!-- Scoring Radar Chart (if available) -->
+        {#if scoringResult && scoringResult.scoring}
+          <div class="scoring-radar-card card">
             <h2>スコアレーダーチャート</h2>
             <div class="chart-container">
               <RadarChart
                 data={null}
                 scoringData={scoringResult.scoring.categoryScores}
                 confidence={scoringResult.scoring.confidence}
-                size={Math.min(300, window.innerWidth - 80)}
-              />
-            </div>
-          </div>
-        {:else}
-          <!-- 従来のレーダーチャート -->
-          <div class="chart-card">
-            <h2>印象レーダーチャート</h2>
-            <div class="chart-container">
-              <RadarChart
-                data={analysisResult.impressionScores}
-                scoringData={null}
-                confidence={analysisResult.confidence}
-                size={Math.min(300, window.innerWidth - 80)}
+                size={Math.min(280, window.innerWidth - 120)}
               />
             </div>
           </div>
         {/if}
 
+        <!-- Detailed Score Display (if available) -->
+        {#if scoringResult && scoringResult.scoring}
+          <div class="detailed-score-card card">
+            <h2>詳細スコア</h2>
+            <ScoreDisplay
+              scoringResult={scoringResult.scoring}
+              size={Math.min(400, window.innerWidth - 80)}
+              showDetails={true}
+            />
+          </div>
+        {/if}
+
         <!-- Details -->
-        <div class="details-card">
+        <div class="details-card card">
           <h2>詳細分析</h2>
 
           <!-- Phoneme Analysis -->
@@ -581,41 +561,8 @@
     animation: fadeIn 0.5s ease;
   }
 
-  /* Controls Section */
-  .controls-section {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 16px;
-  }
-
-  .toggle-button {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    border: none;
-    border-radius: 8px;
-    padding: 12px 24px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  }
-
-  .toggle-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-  }
-
-  .toggle-button.active {
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  }
-
-  .toggle-button:active {
-    transform: translateY(0);
-  }
-
   /* Card Base Styles */
-  .card-base {
+  .card {
     background: white;
     border-radius: 12px;
     padding: 24px;
@@ -624,27 +571,7 @@
     transition: box-shadow 0.3s ease;
   }
 
-  .card-base:hover {
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
-  }
-
-  /* Card Styles */
-  .summary-card,
-  .chart-card,
-  .details-card,
-  .score-display-card {
-    background: white;
-    border-radius: 12px;
-    padding: 24px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    transition: box-shadow 0.3s ease;
-  }
-
-  .summary-card:hover,
-  .chart-card:hover,
-  .details-card:hover,
-  .score-display-card:hover {
+  .card:hover {
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
   }
 
@@ -653,8 +580,11 @@
   }
 
   .summary-card h2,
-  .chart-card h2,
-  .details-card h2 {
+  .basic-analysis-card h2,
+  .score-analysis-card h2,
+  .details-card h2,
+  .detailed-score-card h2,
+  .scoring-radar-card h2 {
     margin: 0 0 16px 0;
     font-size: 1.25rem;
     font-weight: 600;
@@ -871,9 +801,7 @@
       font-size: 1rem;
     }
 
-    .summary-card,
-    .chart-card,
-    .details-card,
+    .card,
     .welcome-message {
       padding: 20px;
     }
@@ -912,9 +840,7 @@
       font-size: 1.75rem;
     }
 
-    .summary-card,
-    .chart-card,
-    .details-card,
+    .card,
     .welcome-message {
       padding: 16px;
     }
@@ -933,10 +859,7 @@
       background: linear-gradient(135deg, #1e3a8a 0%, #581c87 100%);
     }
 
-    .card-base,
-    .summary-card,
-    .chart-card,
-    .details-card,
+    .card,
     .welcome-message {
       background: #1f2937;
       color: #e5e5e5;
@@ -948,7 +871,8 @@
     }
 
     .summary-card h2,
-    .chart-card h2,
+    .basic-analysis-card h2,
+    .score-analysis-card h2,
     .details-card h2,
     .welcome-message h2 {
       color: #f9fafb;
@@ -1004,6 +928,20 @@
     }
   }
 
+  /* Mobile Layout - スタック表示 */
+  @media (max-width: 767px) {
+    .results-section {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .accordion-content {
+      flex-direction: column;
+      gap: 16px;
+    }
+  }
+
   /* Tablet Layout */
   @media (min-width: 768px) {
     .app-container {
@@ -1016,10 +954,19 @@
       gap: 24px;
     }
 
-    .controls-section {
+    .summary-card {
       grid-column: 1 / -1;
     }
 
+    .basic-analysis-card {
+      grid-column: 1;
+    }
+
+    .scoring-radar-card {
+      grid-column: 2;
+    }
+
+    .detailed-score-card,
     .details-card {
       grid-column: 1 / -1;
     }
@@ -1034,68 +981,31 @@
     .results-section {
       grid-template-columns: 1fr 1fr;
       grid-template-areas:
-        "controls controls"
-        "summary chart"
+        "summary summary"
+        "basic-analysis scoring-radar"
+        "detailed-score detailed-score"
         "details details";
       gap: 32px;
-    }
-
-    .controls-section {
-      grid-area: controls;
     }
 
     .summary-card {
       grid-area: summary;
     }
 
-    .chart-card {
-      grid-area: chart;
+    .basic-analysis-card {
+      grid-area: basic-analysis;
+    }
+
+    .scoring-radar-card {
+      grid-area: scoring-radar;
+    }
+
+    .detailed-score-card {
+      grid-area: detailed-score;
     }
 
     .details-card {
       grid-area: details;
-    }
-  }
-
-  /* スコア表示モード用のレイアウト */
-  @media (min-width: 1024px) {
-    .results-section.scoring-mode {
-      grid-template-columns: 1fr 1fr;
-      grid-template-areas:
-        "controls controls"
-        "summary chart"
-        "score-display score-display"
-        "details details";
-      gap: 32px;
-    }
-
-    .results-section.scoring-mode .summary-card {
-      grid-area: summary;
-    }
-
-    .results-section.scoring-mode .score-display-card {
-      grid-area: score-display;
-    }
-
-    .results-section.scoring-mode .chart-card {
-      grid-area: chart;
-    }
-
-    .results-section.scoring-mode .details-card {
-      grid-area: details;
-    }
-
-    /* ScoreDisplay専用のスタイル調整 */
-    .score-display-card {
-      min-height: fit-content;
-      max-height: none;
-      overflow: visible;
-    }
-
-    /* ScoreDisplayコンテンツの高さ制限を解除 */
-    .score-display-card :global(.score-display) {
-      max-height: none;
-      overflow: visible;
     }
   }
 </style>
