@@ -48,10 +48,10 @@
     const structuralRules: string[] = [];
 
     categoryScore.appliedRules.forEach(rule => {
-      if (rule.startsWith('consonant-')) {
-        consonantRules.push(rule.replace('consonant-', ''));
-      } else if (rule.startsWith('vowel-')) {
-        vowelRules.push(rule.replace('vowel-', ''));
+      if (rule.startsWith('子音-')) {
+        consonantRules.push(rule.replace('子音-', ''));
+      } else if (rule.startsWith('母音-')) {
+        vowelRules.push(rule.replace('母音-', ''));
       } else {
         structuralRules.push(rule);
       }

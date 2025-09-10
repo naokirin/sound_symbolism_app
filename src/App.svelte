@@ -353,7 +353,12 @@
                 {#each Object.entries(analysisResult.details) as [category, words]}
                   {#if words.length > 0}
                     <div class="structure-group">
-                      <span class="category-label">{category}</span>
+                      <span class="category-label">{
+                        category === 'start' ? '開始音' :
+                        category === 'length' ? '長さ' :
+                        category === 'repetition' ? '繰り返し' :
+                        category
+                      }</span>
                       {#each [...new Set(words)] as word}
                         <span class="impression-tag structure">{word}</span>
                       {/each}

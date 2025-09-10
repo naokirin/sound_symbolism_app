@@ -48,6 +48,20 @@
     sharpness: "鋭さ",
   };
 
+  // 適用ルールの日本語変換
+  const ruleLabels: Record<string, string> = {
+    'start-consonant': '開始子音',
+    'start-vowel': '開始母音',
+    'length-short': '短い長さ',
+    'length-medium': '中程度長さ',
+    'length-long': '長い長さ',
+    'repetition-double': '二重繰り返し',
+    'repetition-triple': '三重繰り返し',
+    'phoneme-consonant': '子音音素',
+    'phoneme-vowel': '母音音素',
+    'phoneme-special': '特殊音素',
+  };
+
   function formatScore(score: number): string {
     return (score * 100).toFixed(1);
   }
@@ -259,7 +273,7 @@
               <h4>適用されたルール</h4>
               <div class="applied-rules-list">
                 {#each [...new Set(category.appliedRules)] as rule}
-                  <span class="rule-tag">{rule}</span>
+                  <span class="rule-tag">{ruleLabels[rule] || rule}</span>
                 {/each}
               </div>
               <div class="score-breakdown">
