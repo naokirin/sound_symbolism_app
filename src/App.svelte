@@ -309,33 +309,19 @@
           </div>
         </div>
 
-        <!-- Basic Analysis: Radar Chart -->
-        <div class="basic-analysis-card card">
-          <h2>基本分析</h2>
+        <!-- 統合分析チャート -->
+        <div class="analysis-chart-card card">
+          <h2>分析結果</h2>
           <div class="chart-container">
             <RadarChart
-              data={analysisResult.impressionScores}
-              scoringData={null}
-              confidence={analysisResult.confidence}
-              size={Math.min(300, window.innerWidth - 80)}
+              data={scoringResult ? null : analysisResult.impressionScores}
+              scoringData={scoringResult?.scoring?.categoryScores || null}
+              confidence={scoringResult?.scoring?.confidence ||
+                analysisResult.confidence}
+              size={Math.min(350, window.innerWidth - 60)}
             />
           </div>
         </div>
-
-        <!-- Scoring Radar Chart (if available) -->
-        {#if scoringResult && scoringResult.scoring}
-          <div class="scoring-radar-card card">
-            <h2>スコアレーダーチャート</h2>
-            <div class="chart-container">
-              <RadarChart
-                data={null}
-                scoringData={scoringResult.scoring.categoryScores}
-                confidence={scoringResult.scoring.confidence}
-                size={Math.min(280, window.innerWidth - 120)}
-              />
-            </div>
-          </div>
-        {/if}
 
         <!-- Detailed Score Display (if available) -->
         {#if scoringResult && scoringResult.scoring}
@@ -620,11 +606,9 @@
   }
 
   .summary-card h2,
-  .basic-analysis-card h2,
-  .score-analysis-card h2,
-  .details-card h2,
+  .analysis-chart-card h2,
   .detailed-score-card h2,
-  .scoring-radar-card h2 {
+  .details-card h2 {
     margin: 0 0 16px 0;
     font-size: 1.25rem;
     font-weight: 600;
@@ -927,8 +911,8 @@
     }
 
     .summary-card h2,
-    .basic-analysis-card h2,
-    .score-analysis-card h2,
+    .analysis-chart-card h2,
+    .detailed-score-card h2,
     .details-card h2,
     .welcome-message h2 {
       color: #f9fafb;
@@ -1018,12 +1002,8 @@
       grid-column: 1 / -1;
     }
 
-    .basic-analysis-card {
+    .analysis-chart-card {
       grid-column: 1;
-    }
-
-    .scoring-radar-card {
-      grid-column: 2;
     }
 
     .detailed-score-card,
@@ -1042,7 +1022,7 @@
       grid-template-columns: 1fr 1fr;
       grid-template-areas:
         "summary summary"
-        "basic-analysis scoring-radar"
+        "analysis-chart analysis-chart"
         "detailed-score detailed-score"
         "details details";
       gap: 32px;
@@ -1052,12 +1032,8 @@
       grid-area: summary;
     }
 
-    .basic-analysis-card {
-      grid-area: basic-analysis;
-    }
-
-    .scoring-radar-card {
-      grid-area: scoring-radar;
+    .analysis-chart-card {
+      grid-area: analysis-chart;
     }
 
     .detailed-score-card {
