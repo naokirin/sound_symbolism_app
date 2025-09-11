@@ -24,8 +24,8 @@
 
   // カテゴリごとの色設定
   const categoryColors: Record<string, string> = {
-    hardness: "#e74c3c",
-    softness: "#3498db",
+    hardness_softness: "#e74c3c",
+    size: "#3498db",
     brightness: "#f1c40f",
     heaviness: "#9b59b6",
     sharpness: "#e67e22",

@@ -5,7 +5,7 @@
  * @param axes - 5軸の印象スコア
  * @returns 自然言語での印象説明
  */
-export function generateImpressionComment(axes: { bright: number; heavy: number; soft: number; sharp: number; light: number }): string {
+export function generateImpressionComment(axes: { bright: number; heavy: number; hardness_softness: number; sharp: number; size: number }): string {
   const parts = [];
   const threshold = 0.56; // 特徴的とみなすスコアの閾値
 
@@ -18,16 +18,16 @@ export function generateImpressionComment(axes: { bright: number; heavy: number;
     parts.push(axes.heavy > 0 ? "重厚で" : "軽やかで");
   }
 
-  if (Math.abs(axes.soft) >= threshold) {
-    parts.push(axes.soft > 0 ? "柔らかい" : "硬い");
+  if (Math.abs(axes.hardness_softness) >= threshold) {
+    parts.push(axes.hardness_softness > 0 ? "硬い" : "柔らかい");
   }
 
   if (Math.abs(axes.sharp) >= threshold) {
     parts.push(axes.sharp > 0 ? "鋭い" : "鈍い");
   }
 
-  if (Math.abs(axes.light) >= threshold) {
-    parts.push(axes.light > 0 ? "軽快な" : "重い");
+  if (Math.abs(axes.size) >= threshold) {
+    parts.push(axes.size > 0 ? "大きい" : "小さい");
   }
 
   // コメント生成
@@ -72,9 +72,9 @@ export interface SoundAnalysisResult {
   impressionScores: {
     bright: number;
     heavy: number;
-    soft: number;
+    hardness_softness: number;
     sharp: number;
-    light: number;
+    size: number;
   };
   confidence: number;
 }
@@ -618,7 +618,7 @@ export function calculateScoring(text: string, rules: ExtendedRules): ScoringRes
   const normalizedText = memoizedNormalizeText(text);
   const phonemeAnalysis = memoizedAnalyzePhonemes(normalizedText, rules);
 
-  const categories = ['hardness', 'softness', 'brightness', 'heaviness', 'sharpness'];
+  const categories = ['hardness_softness', 'brightness', 'heaviness', 'sharpness', 'size'];
   const categoryScores: CategoryScore[] = [];
 
   // 各カテゴリのスコア計算
@@ -964,7 +964,7 @@ export function analyzeSound(text: string, rules: ExtendedRules): SoundAnalysisR
       summary: "分析対象のテキストがありません。",
       details: {},
       phonemeAnalysis: { consonants: {}, vowels: {}, special: {} },
-      impressionScores: { bright: 0, heavy: 0, soft: 0, sharp: 0, light: 0 },
+      impressionScores: { bright: 0, heavy: 0, hardness_softness: 0, sharp: 0, size: 0 },
       confidence: 0
     };
   }
@@ -973,7 +973,7 @@ export function analyzeSound(text: string, rules: ExtendedRules): SoundAnalysisR
   const phonemeAnalysis = memoizedAnalyzePhonemes(normalizedText, rules);
 
   // スコアリング分析を実行（統一された計算）
-  let impressionScores = { bright: 0, heavy: 0, soft: 0, sharp: 0, light: 0 };
+  let impressionScores = { bright: 0, heavy: 0, hardness_softness: 0, sharp: 0, size: 0 };
   let confidence = 0;
 
   try {
@@ -983,9 +983,9 @@ export function analyzeSound(text: string, rules: ExtendedRules): SoundAnalysisR
     const categoryMapping: Record<string, keyof typeof impressionScores> = {
       'brightness': 'bright',
       'heaviness': 'heavy',
-      'softness': 'soft',
+      'hardness_softness': 'hardness_softness',
       'sharpness': 'sharp',
-      'hardness': 'light' // hardnessをlightの逆として使用
+      'size': 'size'
     };
 
     for (const category of scoringResult.categoryScores) {
@@ -993,12 +993,7 @@ export function analyzeSound(text: string, rules: ExtendedRules): SoundAnalysisR
       const axisKey = categoryMapping[category.category];
 
       if (axisKey) {
-        if (category.category === 'hardness') {
-          // hardnessはlightの逆として扱う
-          impressionScores[axisKey] = 1 - normalizedScore;
-        } else {
-          impressionScores[axisKey] = normalizedScore;
-        }
+        impressionScores[axisKey] = normalizedScore;
       }
     }
 

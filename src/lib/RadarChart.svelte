@@ -29,15 +29,29 @@
     heaviness: "重厚さ",
     softness: "柔らかさ",
     sharpness: "鋭さ",
-    hardness: "硬さ",
+    hardness_softness: "硬さ",
+    size: "大きさ",
   };
 
   // 動的軸生成：スコアリングデータがある場合はそれを使用、なければ従来の5軸
   $: axes = (() => {
     if (scoringData && scoringData.length > 0) {
-      // スコアリングデータから軸を生成
-      const angleStep = 360 / scoringData.length;
-      return scoringData.map((category, index) => ({
+      // スコアリングデータから軸を生成（指定された順序で）
+      const orderedCategories = [
+        "brightness",
+        "size",
+        "heaviness",
+        "sharpness",
+        "hardness_softness",
+      ];
+      const orderedScoringData = orderedCategories
+        .map((category) =>
+          scoringData.find((item) => item.category === category),
+        )
+        .filter(Boolean);
+
+      const angleStep = 360 / orderedScoringData.length;
+      return orderedScoringData.map((category, index) => ({
         key: category.category,
         label: categoryLabels[category.category] || category.category,
         angle: index * angleStep,

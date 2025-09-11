@@ -3,8 +3,8 @@
 
 // カテゴリ名の日本語変換
 export const categoryLabels: Record<string, string> = {
-  hardness: "硬さ",
-  softness: "柔らかさ",
+  hardness_softness: "硬さ",
+  size: "大きさ",
   brightness: "明るさ",
   heaviness: "重厚さ",
   sharpness: "鋭さ",
