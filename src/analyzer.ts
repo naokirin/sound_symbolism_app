@@ -1,90 +1,4 @@
-/**
- * 印象語と5軸スコアのマッピング
- * bright: 明るい-暗い, heavy: 重厚-軽薄, soft: 柔らかい-硬い
- * sharp: 鋭い-鈍い, light: 軽やか-重い
- */
-export const impressionAxis: Record<string, Record<string, number>> = {
-  // 明るさ軸
-  "明るい": { bright: 1, heavy: 0, soft: 0, sharp: 0, light: 1 },
-  "暗い": { bright: -1, heavy: 0, soft: 0, sharp: 0, light: -1 },
 
-  // 重厚さ軸
-  "重い": { bright: -1, heavy: 1, soft: 0, sharp: 0, light: -1 },
-  "軽快": { bright: 1, heavy: -1, soft: 0, sharp: 1, light: 1 },
-  "重厚": { bright: 0, heavy: 1, soft: 0, sharp: 0, light: -1 },
-
-  // 質感軸
-  "柔らかい": { bright: 0, heavy: 0, soft: 1, sharp: -1, light: 0 },
-  "硬い": { bright: 0, heavy: 1, soft: -1, sharp: 1, light: 0 },
-
-  // 鋭さ軸
-  "鋭い": { bright: 1, heavy: 0, soft: -1, sharp: 1, light: 1 },
-  "鈍い": { bright: -1, heavy: 1, soft: 1, sharp: -1, light: -1 },
-  "切れ味": { bright: 1, heavy: 0, soft: -1, sharp: 1, light: 1 },
-
-  // 軽やかさ軸
-  "軽やか": { bright: 1, heavy: -1, soft: 0, sharp: 0, light: 1 },
-  "薄い": { bright: 0, heavy: -1, soft: 0, sharp: 0, light: 1 },
-  "風のような": { bright: 1, heavy: -1, soft: 1, sharp: 0, light: 1 },
-
-  // その他の印象語
-  "力強い": { bright: 0, heavy: 1, soft: -1, sharp: 0, light: -1 },
-  "優雅": { bright: 1, heavy: 0, soft: 1, sharp: 0, light: 1 },
-  "繊細": { bright: 1, heavy: -1, soft: 1, sharp: 1, light: 1 },
-  "安定": { bright: 0, heavy: 1, soft: 0, sharp: -1, light: -1 },
-  "親しみやすい": { bright: 1, heavy: 0, soft: 1, sharp: 0, light: 0 },
-  "穏やか": { bright: 0, heavy: 0, soft: 1, sharp: -1, light: 0 },
-  "濁った": { bright: -1, heavy: 1, soft: 0, sharp: -1, light: -1 },
-  "ざらついた": { bright: -1, heavy: 1, soft: -1, sharp: 0, light: -1 },
-  "明確": { bright: 1, heavy: 0, soft: 0, sharp: 1, light: 1 }
-};
-
-/**
- * 印象語から5軸スコアを計算
- * @param details - 分析結果の詳細（印象語の配列）
- * @returns 5軸の印象スコア
- */
-export function computeImpressionScores(details: Record<string, string[]>) {
-  const axes = { bright: 0, heavy: 0, soft: 0, sharp: 0, light: 0 };
-  let totalWords = 0;
-  let matchedWords = 0;
-
-  // 各カテゴリの印象語を集計
-  for (const words of Object.values(details)) {
-    for (const word of words) {
-      totalWords++;
-      if (impressionAxis[word]) {
-        matchedWords++;
-        axes.bright += impressionAxis[word].bright || 0;
-        axes.heavy += impressionAxis[word].heavy || 0;
-        axes.soft += impressionAxis[word].soft || 0;
-        axes.sharp += impressionAxis[word].sharp || 0;
-        axes.light += impressionAxis[word].light || 0;
-      }
-    }
-  }
-
-  // 信頼度を計算（マッチした印象語の割合）
-  const confidence = totalWords > 0 ? matchedWords / totalWords : 0;
-
-  // スコアを正規化（-1.0 〜 1.0の範囲）
-  const maxPossibleScore = matchedWords;
-  const normalizedAxes = {
-    bright: maxPossibleScore > 0 ? axes.bright / maxPossibleScore : 0,
-    heavy: maxPossibleScore > 0 ? axes.heavy / maxPossibleScore : 0,
-    soft: maxPossibleScore > 0 ? axes.soft / maxPossibleScore : 0,
-    sharp: maxPossibleScore > 0 ? axes.sharp / maxPossibleScore : 0,
-    light: maxPossibleScore > 0 ? axes.light / maxPossibleScore : 0
-  };
-
-  return {
-    scores: normalizedAxes,
-    rawScores: axes,
-    confidence: confidence,
-    totalWords: totalWords,
-    matchedWords: matchedWords
-  };
-}
 
 /**
  * 5軸スコアベースで自然言語コメントを生成
@@ -93,11 +7,11 @@ export function computeImpressionScores(details: Record<string, string[]>) {
  */
 export function generateImpressionComment(axes: { bright: number; heavy: number; soft: number; sharp: number; light: number }): string {
   const parts = [];
-  const threshold = 1; // 特徴的とみなすスコアの閾値
+  const threshold = 0.56; // 特徴的とみなすスコアの閾値
 
   // 各軸で最も特徴的な傾向を抽出
   if (Math.abs(axes.bright) >= threshold) {
-    parts.push(axes.bright > 0 ? "明るく" : "暗く");
+    parts.push(axes.bright > 0 ? "明るい" : "暗い");
   }
 
   if (Math.abs(axes.heavy) >= threshold) {
@@ -240,29 +154,29 @@ export function toKunreiRomaji(text: string): string {
     // あ行
     "あ": "a", "い": "i", "う": "u", "え": "e", "お": "o",
     "ア": "a", "イ": "i", "ウ": "u", "エ": "e", "オ": "o",
-    
+
     // か行
     "か": "ka", "き": "ki", "く": "ku", "け": "ke", "こ": "ko",
     "カ": "ka", "キ": "ki", "ク": "ku", "ケ": "ke", "コ": "ko",
     "が": "ga", "ぎ": "gi", "ぐ": "gu", "げ": "ge", "ご": "go",
     "ガ": "ga", "ギ": "gi", "グ": "gu", "ゲ": "ge", "ゴ": "go",
-    
+
     // さ行 - 訓令式の特徴
     "さ": "sa", "し": "si", "す": "su", "せ": "se", "そ": "so",
     "サ": "sa", "シ": "si", "ス": "su", "セ": "se", "ソ": "so",
     "ざ": "za", "じ": "zi", "ず": "zu", "ぜ": "ze", "ぞ": "zo",
     "ザ": "za", "ジ": "zi", "ズ": "zu", "ゼ": "ze", "ゾ": "zo",
-    
+
     // た行 - 訓令式の特徴
     "た": "ta", "ち": "ti", "つ": "tu", "て": "te", "と": "to",
     "タ": "ta", "チ": "ti", "ツ": "tu", "テ": "te", "ト": "to",
     "だ": "da", "ぢ": "di", "づ": "du", "で": "de", "ど": "do",
     "ダ": "da", "ヂ": "di", "ヅ": "du", "デ": "de", "ド": "do",
-    
+
     // な行
     "な": "na", "に": "ni", "ぬ": "nu", "ね": "ne", "の": "no",
     "ナ": "na", "ニ": "ni", "ヌ": "nu", "ネ": "ne", "ノ": "no",
-    
+
     // は行 - 訓令式の特徴
     "は": "ha", "ひ": "hi", "ふ": "hu", "へ": "he", "ほ": "ho",
     "ハ": "ha", "ヒ": "hi", "フ": "hu", "ヘ": "he", "ホ": "ho",
@@ -270,23 +184,23 @@ export function toKunreiRomaji(text: string): string {
     "バ": "ba", "ビ": "bi", "ブ": "bu", "ベ": "be", "ボ": "bo",
     "ぱ": "pa", "ぴ": "pi", "ぷ": "pu", "ぺ": "pe", "ぽ": "po",
     "パ": "pa", "ピ": "pi", "プ": "pu", "ペ": "pe", "ポ": "po",
-    
+
     // ま行
     "ま": "ma", "み": "mi", "む": "mu", "め": "me", "も": "mo",
     "マ": "ma", "ミ": "mi", "ム": "mu", "メ": "me", "モ": "mo",
-    
+
     // や行
     "や": "ya", "ゆ": "yu", "よ": "yo",
     "ヤ": "ya", "ユ": "yu", "ヨ": "yo",
-    
+
     // ら行
     "ら": "ra", "り": "ri", "る": "ru", "れ": "re", "ろ": "ro",
     "ラ": "ra", "リ": "ri", "ル": "ru", "レ": "re", "ロ": "ro",
-    
+
     // わ行
     "わ": "wa", "ゐ": "wi", "ゑ": "we", "を": "wo", "ん": "n",
     "ワ": "wa", "ヰ": "wi", "ヱ": "we", "ヲ": "wo", "ン": "n",
-    
+
     // 拗音 - 訓令式の特徴
     "きゃ": "kya", "きゅ": "kyu", "きょ": "kyo",
     "キャ": "kya", "キュ": "kyu", "キョ": "kyo",
@@ -310,20 +224,20 @@ export function toKunreiRomaji(text: string): string {
     "ビャ": "bya", "ビュ": "byu", "ビョ": "byo",
     "ぴゃ": "pya", "ぴゅ": "pyu", "ぴょ": "pyo",
     "ピャ": "pya", "ピュ": "pyu", "ピョ": "pyo",
-    
+
     // 小文字（捨て仮名・拗音構成要素）
     "ゃ": "ya", "ゅ": "yu", "ょ": "yo",
     "ャ": "ya", "ュ": "yu", "ョ": "yo",
     "ぁ": "a", "ぃ": "i", "ぅ": "u", "ぇ": "e", "ぉ": "o",
     "ァ": "a", "ィ": "i", "ゥ": "u", "ェ": "e", "ォ": "o",
-    
+
     // 特殊文字
     "っ": "tu", "ッ": "tu",
     "ー": "ー"
   };
 
   let result = "";
-  
+
   for (let i = 0; i < text.length; i++) {
     // 拗音（2文字の組み合わせ）を先にチェック
     if (i < text.length - 1) {
@@ -334,7 +248,7 @@ export function toKunreiRomaji(text: string): string {
         continue;
       }
     }
-    
+
     // 単一文字をチェック
     const char = text[i];
     if (kunreiMapping[char]) {
@@ -344,7 +258,7 @@ export function toKunreiRomaji(text: string): string {
       result += char;
     }
   }
-  
+
   return result;
 }
 
@@ -446,7 +360,9 @@ class LRUCache<K, V> {
     } else if (this.cache.size >= this.capacity) {
       // 容量超過時は最も古いアイテムを削除
       const firstKey = this.cache.keys().next().value;
-      this.cache.delete(firstKey);
+      if (firstKey !== undefined) {
+        this.cache.delete(firstKey);
+      }
     }
     this.cache.set(key, value);
   }
@@ -551,93 +467,12 @@ export function analyzeBatch(texts: string[], rules: ExtendedRules, includeScori
   return results;
 }
 
-// 大量テキスト処理用のチャンク処理
-export function analyzeTextChunks(text: string, rules: ExtendedRules, chunkSize: number = 50): Promise<ExtendedAnalysisResult[]> {
-  return new Promise((resolve, reject) => {
-    try {
-      // テキストをチャンクに分割
-      const chunks: string[] = [];
-      for (let i = 0; i < text.length; i += chunkSize) {
-        chunks.push(text.slice(i, i + chunkSize));
-      }
-
-      const results: ExtendedAnalysisResult[] = [];
-      let processedChunks = 0;
-
-      const processChunk = (chunkIndex: number) => {
-        if (chunkIndex >= chunks.length) {
-          resolve(results);
-          return;
-        }
-
-        try {
-          const chunk = chunks[chunkIndex];
-          const result = analyzeWord(chunk, rules, true);
-          if ('scoring' in result && result.scoring) {
-            results.push(result as ExtendedAnalysisResult);
-          }
-
-          processedChunks++;
-
-          // 次のチャンクを非同期で処理
-          setTimeout(() => processChunk(chunkIndex + 1), 1);
-        } catch (error) {
-          console.warn(`Failed to process chunk ${chunkIndex}:`, error);
-          processedChunks++;
-          setTimeout(() => processChunk(chunkIndex + 1), 1);
-        }
-      };
-
-      processChunk(0);
-    } catch (error) {
-      reject(error);
-    }
-  });
-}
-
-// キャッシュ管理関数
-export function clearAnalysisCache(): void {
-  phonemeAnalysisCache.clear();
-  scoringCache.clear();
-  normalizedTextCache.clear();
-}
-
 export function getCacheStats(): { phoneme: number; scoring: number; normalized: number } {
   return {
     phoneme: phonemeAnalysisCache.size(),
     scoring: scoringCache.size(),
     normalized: normalizedTextCache.size()
   };
-}
-
-// Web Worker用の分析関数（将来の拡張用）
-export function createAnalysisWorker(): Worker | null {
-  if (typeof Worker === 'undefined') {
-    return null; // Web Worker非対応環境
-  }
-
-  const workerCode = `
-    // Web Worker内での分析処理
-    self.onmessage = function(e) {
-      const { text, rules, includeScoring } = e.data;
-      
-      try {
-        // 簡単な分析処理（実際の実装では複雑な計算を行う）
-        const result = {
-          text: text,
-          timestamp: Date.now(),
-          simplified: true
-        };
-        
-        self.postMessage({ success: true, result });
-      } catch (error) {
-        self.postMessage({ success: false, error: error.message });
-      }
-    };
-  `;
-
-  const blob = new Blob([workerCode], { type: 'application/javascript' });
-  return new Worker(URL.createObjectURL(blob));
 }
 
 // パフォーマンス監視
@@ -666,41 +501,6 @@ export class AnalysisError extends Error {
     this.code = code;
     this.details = details;
   }
-}
-
-// 入力検証関数
-export function validateInput(text: string): { isValid: boolean; error?: string } {
-  if (!text || typeof text !== 'string') {
-    return {
-      isValid: false,
-      error: '入力テキストが無効です。文字列を入力してください。'
-    };
-  }
-
-  if (text.trim().length === 0) {
-    return {
-      isValid: false,
-      error: '空のテキストは分析できません。ひらがな・カタカナを入力してください。'
-    };
-  }
-
-  if (text.length > 100) {
-    return {
-      isValid: false,
-      error: 'テキストが長すぎます。100文字以内で入力してください。'
-    };
-  }
-
-  // ひらがな・カタカナ・小文字・記号のみ許可（小文字の拗音・捨て仮名を含む）
-  const validChars = /^[\u3041-\u3096\u30A1-\u30F6\u30FC\u3063\u3083\u3085\u3087\u308E\u30C1\u30E3\u30E5\u30E7\u30A1\u30A3\u30A5\u30A7\u30A9\s]*$/;
-  if (!validChars.test(text)) {
-    return {
-      isValid: false,
-      error: 'ひらがな・カタカナのみ入力可能です。英数字や漢字は使用できません。'
-    };
-  }
-
-  return { isValid: true };
 }
 
 // ルールファイル検証
@@ -744,127 +544,6 @@ export function validateRules(rules: any): { isValid: boolean; error?: string } 
   return { isValid: true };
 }
 
-// エラーレポート生成
-export function generateErrorReport(error: Error, context?: any): string {
-  const timestamp = new Date().toISOString();
-  const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : 'Unknown';
-
-  let report = `エラーレポート (${timestamp})\n`;
-  report += `エラー名: ${error.name}\n`;
-  report += `メッセージ: ${error.message}\n`;
-
-  if (error instanceof AnalysisError) {
-    report += `エラーコード: ${error.code}\n`;
-    if (error.details) {
-      report += `詳細: ${JSON.stringify(error.details, null, 2)}\n`;
-    }
-  }
-
-  if (error.stack) {
-    report += `スタックトレース:\n${error.stack}\n`;
-  }
-
-  if (context) {
-    report += `コンテキスト: ${JSON.stringify(context, null, 2)}\n`;
-  }
-
-  report += `ブラウザ: ${userAgent}\n`;
-
-  return report;
-}
-
-// 安全な分析実行関数
-export function safeAnalyzeWord(
-  word: string,
-  rules: Rules | ExtendedRules,
-  includeScoring: boolean = false
-): { result?: AnalysisResult | ExtendedAnalysisResult; error?: AnalysisError } {
-  try {
-    // 入力検証
-    const inputValidation = validateInput(word);
-    if (!inputValidation.isValid) {
-      throw new AnalysisError(
-        inputValidation.error || '入力が無効です',
-        'INVALID_INPUT',
-        { input: word }
-      );
-    }
-
-    // ルール検証
-    const rulesValidation = validateRules(rules);
-    if (!rulesValidation.isValid) {
-      throw new AnalysisError(
-        rulesValidation.error || 'ルールが無効です',
-        'INVALID_RULES'
-      );
-    }
-
-    // 分析実行
-    const result = analyzeWord(word, rules, includeScoring);
-    return { result };
-
-  } catch (error) {
-    if (error instanceof AnalysisError) {
-      return { error };
-    }
-
-    // 予期しないエラーをAnalysisErrorでラップ
-    const analysisError = new AnalysisError(
-      'システムエラーが発生しました。しばらく時間をおいて再度お試しください。',
-      'SYSTEM_ERROR',
-      { originalError: error.message }
-    );
-
-    return { error: analysisError };
-  }
-}
-
-// フォールバック分析（エラー時の簡易分析）
-export function fallbackAnalysis(text: string): AnalysisResult {
-  const normalizedText = text.trim();
-  const length = normalizedText.length;
-
-  // 基本的な長さベースの分析
-  const lengthAnalysis = length <= 2 ? '短い' : length <= 4 ? '中程度' : '長い';
-
-  // 簡単な音の特徴分析
-  const hasHardSounds = /[かきくけこがぎぐげごたちつてとだぢづでどぱぴぷぺぽばびぶべぼ]/.test(normalizedText);
-  const hasSoftSounds = /[なにぬねのまみむめもやゆよらりるれろわをん]/.test(normalizedText);
-  const hasBrightSounds = /[あいえ]/.test(normalizedText);
-
-  const impressions: string[] = [];
-  if (hasHardSounds) impressions.push('硬い');
-  if (hasSoftSounds) impressions.push('柔らかい');
-  if (hasBrightSounds) impressions.push('明るい');
-
-  const summary = impressions.length > 0
-    ? `この言葉は${impressions.join('、')}印象で、${lengthAnalysis}響きを持っています。`
-    : `この言葉は${lengthAnalysis}響きを持っています。`;
-
-  return {
-    summary,
-    details: {
-      length: [lengthAnalysis],
-      impression: impressions,
-      fallback: ['簡易分析モード']
-    }
-  };
-}
-
-// ユーザーフレンドリーなエラーメッセージ変換
-export function getUserFriendlyErrorMessage(error: AnalysisError): string {
-  const messages: Record<string, string> = {
-    'INVALID_INPUT': '入力内容に問題があります。ひらがな・カタカナで入力してください。',
-    'INVALID_RULES': 'システムの設定ファイルに問題があります。ページを再読み込みしてください。',
-    'SCORING_ERROR': 'スコア計算中にエラーが発生しました。基本分析のみ表示されます。',
-    'PERFORMANCE_ERROR': '処理に時間がかかりすぎています。短いテキストで再度お試しください。',
-    'CACHE_ERROR': 'キャッシュの問題が発生しました。ページを再読み込みしてください。',
-    'SYSTEM_ERROR': 'システムエラーが発生しました。しばらく時間をおいて再度お試しください。'
-  };
-
-  return messages[error.code] || error.message || '不明なエラーが発生しました。';
-}
-
 // 詳細なログ機能
 export function logAnalysisEvent(eventType: string, data?: any): void {
   if (typeof console !== 'undefined') {
@@ -902,9 +581,9 @@ export function systemDiagnostics(): {
     details.performance = 'Slow response detected';
   }
 
-  // メモリ使用量確認
-  if (typeof performance !== 'undefined' && performance.memory) {
-    const memoryInfo = performance.memory;
+  // メモリ使用量確認（Chrome/Edge限定）
+  if (typeof performance !== 'undefined' && 'memory' in performance) {
+    const memoryInfo = (performance as any).memory;
     details.memory = {
       used: `${(memoryInfo.usedJSHeapSize / 1024 / 1024).toFixed(2)}MB`,
       total: `${(memoryInfo.totalJSHeapSize / 1024 / 1024).toFixed(2)}MB`,
@@ -1177,7 +856,7 @@ export function analyzeWord(
 
     // 音素分析を使用して開始音と終了音を取得
     const phonemeAnalysis = memoizedAnalyzePhonemes(normalizedWord, rules);
-    
+
     // 開始音の分析（最初の文字から音素を抽出）
     const romaji = toKunreiRomaji(normalizedWord);
     const firstChar = romaji[0];
@@ -1186,7 +865,7 @@ export function analyzeWord(
     // 開始音: 最初の文字のみを対象として音素分析
     if (rules.start.consonants[firstChar]) {
       details.start.push(...rules.start.consonants[firstChar]);
-      
+
       // phonemeAnalysisから追加の印象を取得（最初の文字のみ）
       const firstPhoneme = phonemeAnalysis.consonants[firstChar];
       if (firstPhoneme && firstPhoneme.length > 0) {
@@ -1195,7 +874,7 @@ export function analyzeWord(
     }
     if (rules.start.vowels[firstChar]) {
       details.start.push(...rules.start.vowels[firstChar]);
-      
+
       // phonemeAnalysisから追加の印象を取得（最初の文字のみ）
       const firstPhoneme = phonemeAnalysis.vowels[firstChar];
       if (firstPhoneme && firstPhoneme.length > 0) {
@@ -1271,55 +950,66 @@ export function analyzeWord(
 }
 
 /**
- * 音素分析と構造分析を統合した包括的な音象徴分析
+ * 統一された音象徴分析（スコアリングベース）
  * @param text - 分析対象の文字列
  * @param rules - 音象徴ルール定義
- * @returns 包括的な分析結果
+ * @returns 統一された分析結果
  */
-export function analyzeSound(text: string, rules: Rules): SoundAnalysisResult {
-  // 既存の構造分析を実行
-  const structureAnalysis = analyzeWord(text, rules);
+export function analyzeSound(text: string, rules: ExtendedRules): SoundAnalysisResult {
+  // 正規化されたテキストを使用
+  const normalizedText = memoizedNormalizeText(text);
+
+  if (!normalizedText) {
+    return {
+      summary: "分析対象のテキストがありません。",
+      details: {},
+      phonemeAnalysis: { consonants: {}, vowels: {}, special: {} },
+      impressionScores: { bright: 0, heavy: 0, soft: 0, sharp: 0, light: 0 },
+      confidence: 0
+    };
+  }
 
   // 音素分析を実行
-  const phonemeAnalysis = analyzePhonemes(text, rules);
+  const phonemeAnalysis = memoizedAnalyzePhonemes(normalizedText, rules);
 
-  // 印象スコアを計算（構造分析結果を使用）
-  const baseScoresResult = computeImpressionScores(structureAnalysis.details);
+  // スコアリング分析を実行（統一された計算）
+  let impressionScores = { bright: 0, heavy: 0, soft: 0, sharp: 0, light: 0 };
+  let confidence = 0;
 
-  // 音素分析結果も印象スコアに統合
-  const phonemeDetails: Record<string, string[]> = {};
-  for (const consonantWords of Object.values(phonemeAnalysis.consonants)) {
-    for (const word of consonantWords) {
-      if (!phonemeDetails.phonemes) phonemeDetails.phonemes = [];
-      phonemeDetails.phonemes.push(word);
+  try {
+    const scoringResult = memoizedCalculateScoring(normalizedText, rules);
+
+    // スコアリング結果から5軸スコアを生成
+    const categoryMapping: Record<string, keyof typeof impressionScores> = {
+      'brightness': 'bright',
+      'heaviness': 'heavy',
+      'softness': 'soft',
+      'sharpness': 'sharp',
+      'hardness': 'light' // hardnessをlightの逆として使用
+    };
+
+    for (const category of scoringResult.categoryScores) {
+      const normalizedScore = category.score / category.maxScore;
+      const axisKey = categoryMapping[category.category];
+
+      if (axisKey) {
+        if (category.category === 'hardness') {
+          // hardnessはlightの逆として扱う
+          impressionScores[axisKey] = 1 - normalizedScore;
+        } else {
+          impressionScores[axisKey] = normalizedScore;
+        }
+      }
     }
-  }
-  for (const vowelWords of Object.values(phonemeAnalysis.vowels)) {
-    for (const word of vowelWords) {
-      if (!phonemeDetails.phonemes) phonemeDetails.phonemes = [];
-      phonemeDetails.phonemes.push(word);
-    }
-  }
-  for (const specialWords of Object.values(phonemeAnalysis.special)) {
-    for (const word of specialWords) {
-      if (!phonemeDetails.phonemes) phonemeDetails.phonemes = [];
-      phonemeDetails.phonemes.push(word);
-    }
+
+    confidence = scoringResult.confidence;
+  } catch (error) {
+    console.error('Scoring calculation failed:', error);
+    throw new Error('スコアリング計算に失敗しました。');
   }
 
-  const phonemeScoresResult = computeImpressionScores(phonemeDetails);
-
-  // スコアを統合（5軸対応）
-  const impressionScores = {
-    bright: baseScoresResult.scores.bright + phonemeScoresResult.scores.bright,
-    heavy: baseScoresResult.scores.heavy + phonemeScoresResult.scores.heavy,
-    soft: baseScoresResult.scores.soft + phonemeScoresResult.scores.soft,
-    sharp: baseScoresResult.scores.sharp + phonemeScoresResult.scores.sharp,
-    light: baseScoresResult.scores.light + phonemeScoresResult.scores.light
-  };
-
-  // 信頼度を統合（両方の分析の平均）
-  const confidence = (baseScoresResult.confidence + phonemeScoresResult.confidence) / 2;
+  // 構造分析の詳細を取得（表示用）
+  const structureAnalysis = analyzeWord(normalizedText, rules);
 
   // 統合コメント生成
   const enhancedComment = generateImpressionComment(impressionScores);
@@ -1332,3 +1022,4 @@ export function analyzeSound(text: string, rules: Rules): SoundAnalysisResult {
     confidence
   };
 }
+

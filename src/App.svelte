@@ -5,15 +5,11 @@
     SoundAnalysisResult,
     ExtendedRules,
     ExtendedAnalysisResult,
-    AnalysisError,
   } from "./analyzer";
   import {
     analyzeSound,
     analyzeWord,
     validateRules,
-    safeAnalyzeWord,
-    fallbackAnalysis,
-    getUserFriendlyErrorMessage,
     logAnalysisEvent,
     systemDiagnostics,
   } from "./analyzer";
@@ -29,8 +25,6 @@
   let isAnalyzing = false;
   let errorMessage = "";
   let systemStatus: "healthy" | "warning" | "error" = "healthy";
-  let fallbackMode = false;
-  let lastAnalysisError: AnalysisError | null = null;
 
   onMount(async () => {
     try {
@@ -58,12 +52,14 @@
 
       rules = loadedRules;
       logAnalysisEvent("APP_INIT_SUCCESS", {
-        hasScoring: !!rules.scoring,
+        hasScoring: !!(rules && rules.scoring),
         systemStatus: diagnostics.status,
       });
     } catch (error) {
       console.error("Failed to load rules:", error);
-      logAnalysisEvent("APP_INIT_ERROR", { error: error.message });
+      logAnalysisEvent("APP_INIT_ERROR", {
+        error: error instanceof Error ? error.message : String(error),
+      });
 
       systemStatus = "error";
       errorMessage =
@@ -78,8 +74,6 @@
 
     isAnalyzing = true;
     errorMessage = "";
-    lastAnalysisError = null;
-    fallbackMode = false;
 
     try {
       logAnalysisEvent("ANALYSIS_START", { text: text.slice(0, 20) + "..." });
@@ -87,87 +81,41 @@
       // 少し遅延を追加してリアルタイム感を演出
       await new Promise((resolve) => setTimeout(resolve, 150));
 
-      // 安全な分析を試行
-      const safeAnalysis = safeAnalyzeWord(text.trim(), rules, false);
+      // 統一された分析を実行
+      analysisResult = analyzeSound(text.trim(), rules);
 
-      if (safeAnalysis.error) {
-        // エラーが発生した場合、フォールバック分析を使用
-        lastAnalysisError = safeAnalysis.error;
-        errorMessage = getUserFriendlyErrorMessage(safeAnalysis.error);
-
-        // 軽微なエラーの場合はフォールバック分析を実行
-        if (
-          safeAnalysis.error.code === "INVALID_INPUT" &&
-          text.trim().length > 0
-        ) {
-          try {
-            const fallbackResult = fallbackAnalysis(text.trim());
-            analysisResult = {
-              ...fallbackResult,
-              summary: fallbackResult.summary + "（簡易分析モード）",
-              impressionScores: {
-                bright: 0.5,
-                heavy: 0.5,
-                soft: 0.5,
-                sharp: 0.5,
-                light: 0.5,
-              },
-              confidence: 0.3,
-            } as SoundAnalysisResult;
-
-            fallbackMode = true;
-            errorMessage = ""; // フォールバック成功時はエラーメッセージをクリア
-            logAnalysisEvent("FALLBACK_ANALYSIS_SUCCESS");
-          } catch (fallbackError) {
-            console.error("Fallback analysis failed:", fallbackError);
-            analysisResult = null;
-          }
-        } else {
-          analysisResult = null;
-        }
-
-        scoringResult = null;
-      } else {
-        // 通常の分析が成功
-        analysisResult = analyzeSound(text.trim(), rules);
-
-        // スコアリング分析（利用可能な場合）
-        if (rules.scoring) {
-          try {
-            const scoringAnalysis = safeAnalyzeWord(text.trim(), rules, true);
-            if (
-              scoringAnalysis.result &&
-              "scoring" in scoringAnalysis.result &&
-              scoringAnalysis.result.scoring
-            ) {
-              scoringResult = scoringAnalysis.result as ExtendedAnalysisResult;
-              logAnalysisEvent("SCORING_ANALYSIS_SUCCESS");
-            } else {
-              scoringResult = null;
-              logAnalysisEvent("SCORING_ANALYSIS_SKIPPED");
-            }
-          } catch (scoringError) {
-            console.warn("Scoring analysis failed:", scoringError);
-            scoringResult = null;
-            logAnalysisEvent("SCORING_ANALYSIS_ERROR", {
-              error: scoringError.message,
-            });
-          }
+      // スコアリング結果も取得
+      try {
+        const scoringAnalysis = analyzeWord(text.trim(), rules, true);
+        if ("scoring" in scoringAnalysis && scoringAnalysis.scoring) {
+          scoringResult = scoringAnalysis as ExtendedAnalysisResult;
+          logAnalysisEvent("SCORING_ANALYSIS_SUCCESS");
         } else {
           scoringResult = null;
+          logAnalysisEvent("SCORING_ANALYSIS_SKIPPED");
         }
-
-        logAnalysisEvent("ANALYSIS_SUCCESS");
+      } catch (scoringError) {
+        console.warn("Scoring analysis failed:", scoringError);
+        scoringResult = null;
+        logAnalysisEvent("SCORING_ANALYSIS_ERROR", {
+          error:
+            scoringError instanceof Error
+              ? scoringError.message
+              : String(scoringError),
+        });
       }
+
+      logAnalysisEvent("ANALYSIS_SUCCESS");
     } catch (error) {
       console.error("Analysis failed:", error);
-      logAnalysisEvent("ANALYSIS_ERROR", { error: error.message });
+      logAnalysisEvent("ANALYSIS_ERROR", {
+        error: error instanceof Error ? error.message : String(error),
+      });
 
       errorMessage =
-        "予期しないエラーが発生しました。しばらく時間をおいて再度お試しください。";
+        "分析中にエラーが発生しました。しばらく時間をおいて再度お試しください。";
       analysisResult = null;
       scoringResult = null;
-      systemStatus = "error";
     } finally {
       isAnalyzing = false;
     }
@@ -181,10 +129,10 @@
     handleAnalyze(value);
   }
 
-  function getTopCategory(categoryScores) {
+  function getTopCategory(categoryScores: any[]) {
     if (!categoryScores || categoryScores.length === 0) return "";
     // score / maxScore で正規化して比較
-    const topCategory = categoryScores.reduce((max, cat) => {
+    const topCategory = categoryScores.reduce((max: any, cat: any) => {
       const normScore = cat.score / cat.maxScore;
       const maxNormScore = max.score / max.maxScore;
       return normScore > maxNormScore ? cat : max;
@@ -219,16 +167,6 @@
   {#if errorMessage}
     <div class="error-message">
       <p>{errorMessage}</p>
-    </div>
-  {/if}
-
-  <!-- フォールバックモード通知 -->
-  {#if fallbackMode}
-    <div class="fallback-notice">
-      <p>
-        📝
-        簡易分析モードで表示しています。より詳細な分析のためにひらがな・カタカナのみを入力してください。
-      </p>
     </div>
   {/if}
 
@@ -551,22 +489,6 @@
     color: #dc2626;
     text-align: center;
     animation: fadeIn 0.3s ease;
-  }
-
-  /* Fallback Notice */
-  .fallback-notice {
-    background: #e0f2fe;
-    border: 1px solid #b3e5fc;
-    border-radius: 8px;
-    padding: 12px;
-    color: #0277bd;
-    text-align: center;
-    font-size: 0.9rem;
-    animation: fadeIn 0.3s ease;
-  }
-
-  .fallback-notice p {
-    margin: 0;
   }
 
   /* Main Content */
