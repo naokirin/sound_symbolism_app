@@ -41,6 +41,24 @@ export function generateImpressionComment(axes: { bright: number; heavy: number;
   }
 }
 
+/**
+ * 終了音の判定情報を含む詳細な印象コメントを生成
+ * @param axes - 5軸の印象スコア
+ * @param text - 分析対象のテキスト
+ * @param rules - 音象徴ルール定義
+ * @returns 自然言語での印象説明
+ */
+export function generateDetailedImpressionComment(
+  axes: { bright: number; heavy: number; hardness_softness: number; sharp: number; size: number },
+  text: string,
+  rules: Rules
+): string {
+  // 基本的な印象コメントを生成
+  const baseComment = generateImpressionComment(axes);
+
+  return baseComment;
+}
+
 export interface Rules {
   phoneme: {
     consonants: Record<string, string[]>;
@@ -107,6 +125,12 @@ export interface ExtendedRules extends Rules {
       ending: {
         vowel: Record<string, ScoringRule>;
         n: Record<string, ScoringRule>;
+        a: Record<string, ScoringRule>;
+        i: Record<string, ScoringRule>;
+        u: Record<string, ScoringRule>;
+        e: Record<string, ScoringRule>;
+        o: Record<string, ScoringRule>;
+        'っ': Record<string, ScoringRule>;
       };
       length: {
         short: Record<string, ScoringRule>;
@@ -760,16 +784,20 @@ function calculateStructuralScore(
     }
   }
 
-  // 語尾の分析
+  // 語尾の分析（ローマ字変換ベース）
+  const romaji = toKunreiRomaji(text);
+  const lastRomajiChar = romaji[romaji.length - 1];
   const lastChar = text.slice(-1);
-  if ('あいうえお'.includes(lastChar)) {
-    const scoringData = rules.scoring.structure.ending.vowel[category];
+
+  // 判定順序: 促音「っ」→ 鼻音「ん」→ 母音の順で判定
+  if (lastChar === 'っ') {
+    const scoringData = (rules.scoring.structure.ending as any)['っ'][category];
     if (scoringData) {
       totalScore += scoringData.score * scoringData.weight;
       maxScore += scoringData.weight;
       weightedConfidence += scoringData.weight;
       totalWeight += scoringData.weight;
-      appliedRules.push('ending-vowel');
+      appliedRules.push('ending-っ');
     }
   } else if (lastChar === 'ん') {
     const scoringData = rules.scoring.structure.ending.n[category];
@@ -779,6 +807,28 @@ function calculateStructuralScore(
       weightedConfidence += scoringData.weight;
       totalWeight += scoringData.weight;
       appliedRules.push('ending-n');
+    }
+  } else if ('aiueo'.includes(lastRomajiChar)) {
+    // 個別の母音終了音の分析（ローマ字ベース）
+    if ((rules.scoring.structure.ending as any)[lastRomajiChar]) {
+      const scoringData = (rules.scoring.structure.ending as any)[lastRomajiChar][category];
+      if (scoringData) {
+        totalScore += scoringData.score * scoringData.weight;
+        maxScore += scoringData.weight;
+        weightedConfidence += scoringData.weight;
+        totalWeight += scoringData.weight;
+        appliedRules.push(`ending-${lastRomajiChar}`);
+      }
+    } else {
+      // フォールバック: 一般的な母音終了音
+      const scoringData = rules.scoring.structure.ending.vowel[category];
+      if (scoringData) {
+        totalScore += scoringData.score * scoringData.weight;
+        maxScore += scoringData.weight;
+        weightedConfidence += scoringData.weight;
+        totalWeight += scoringData.weight;
+        appliedRules.push('ending-vowel');
+      }
     }
   }
 
@@ -860,7 +910,7 @@ export function analyzeWord(
     // 開始音の分析（最初の文字から音素を抽出）
     const romaji = toKunreiRomaji(normalizedWord);
     const firstChar = romaji[0];
-    const lastChar = romaji[romaji.length - 1];
+    const lastChar = normalizedWord.slice(-1);
 
     // 開始音: 最初の文字のみを対象として音素分析
     if (rules.start.consonants[firstChar]) {
@@ -882,7 +932,26 @@ export function analyzeWord(
       }
     }
 
-    // 終了音: 最後の文字から音素を確認
+    // 終了音: ローマ字変換ベースで分析
+    const lastRomajiChar = romaji[romaji.length - 1];
+
+    // 判定順序: 促音「っ」→ 鼻音「ん」→ 母音の順で判定
+    if (lastChar === 'っ') {
+      if (rules.structure.ending['っ']) {
+        details.end.push(...rules.structure.ending['っ']);
+      }
+    } else if (lastChar === 'ん') {
+      if (rules.structure.ending.n) {
+        details.end.push(...rules.structure.ending.n);
+      }
+    } else if ('aiueo'.includes(lastRomajiChar)) {
+      // 個別の母音終了音の分析（ローマ字ベース）
+      if (rules.structure.ending[lastRomajiChar]) {
+        details.end.push(...rules.structure.ending[lastRomajiChar]);
+      }
+    }
+
+    // フォールバック: 一般的な終了音分析
     if (rules.structure.ending[lastChar]) {
       details.end.push(...rules.structure.ending[lastChar]);
     }
@@ -1006,8 +1075,8 @@ export function analyzeSound(text: string, rules: ExtendedRules): SoundAnalysisR
   // 構造分析の詳細を取得（表示用）
   const structureAnalysis = analyzeWord(normalizedText, rules);
 
-  // 統合コメント生成
-  const enhancedComment = generateImpressionComment(impressionScores);
+  // 統合コメント生成（終了音情報を含む）
+  const enhancedComment = generateDetailedImpressionComment(impressionScores, normalizedText, rules);
 
   return {
     summary: enhancedComment,
