@@ -985,7 +985,7 @@ export function analyzeWord(
         summaryParts.push(`${categoryLabel}は${sample}の印象があります`);
       }
     }
-    const summary = summaryParts.join("。");
+    const summary = summaryParts.join("。\n");
 
     const baseResult: AnalysisResult = { summary, details };
 

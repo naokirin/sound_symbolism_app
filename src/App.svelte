@@ -563,6 +563,7 @@
     line-height: 1.6;
     color: #4b5563;
     margin: 0 0 16px 0;
+    white-space: pre-line;
   }
 
   /* Confidence Indicator */
