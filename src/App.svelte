@@ -131,13 +131,35 @@
 
   function getTopCategory(categoryScores: any[]) {
     if (!categoryScores || categoryScores.length === 0) return "";
-    // score / maxScore で正規化して比較
+
+    // 各カテゴリの正規化スコアを計算し、0.5からの偏差が最も大きいものを選択
     const topCategory = categoryScores.reduce((max: any, cat: any) => {
       const normScore = cat.score / cat.maxScore;
       const maxNormScore = max.score / max.maxScore;
-      return normScore > maxNormScore ? cat : max;
+      const deviation = Math.abs(normScore - 0.5);
+      const maxDeviation = Math.abs(maxNormScore - 0.5);
+      return deviation > maxDeviation ? cat : max;
     });
-    return getCategoryLabel(topCategory.category); // 日本語カテゴリ名を返す
+
+    const normScore = topCategory.score / topCategory.maxScore;
+
+    // 0.5を中心として対義語で判定
+    if (normScore < 0.5) {
+      // 対義語のマッピング
+      const oppositeLabels: Record<string, string> = {
+        hardness_softness: "柔らかさ",
+        brightness: "暗さ",
+        heaviness: "軽やかさ",
+        sharpness: "鈍さ",
+        size: "小ささ",
+      };
+      return (
+        oppositeLabels[topCategory.category] ||
+        getCategoryLabel(topCategory.category)
+      );
+    } else {
+      return getCategoryLabel(topCategory.category);
+    }
   }
 </script>
 
