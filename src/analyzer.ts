@@ -7,27 +7,27 @@
  */
 export function generateImpressionComment(axes: { bright: number; heavy: number; hardness_softness: number; sharp: number; size: number }): string {
   const parts = [];
-  const threshold = 0.56; // 特徴的とみなすスコアの閾値
+  const threshold = 0.1; // 特徴的とみなすスコアの閾値
 
   // 各軸で最も特徴的な傾向を抽出
-  if (Math.abs(axes.bright) >= threshold) {
-    parts.push(axes.bright > 0 ? "明るい" : "暗い");
+  if (Math.abs(axes.bright - 0.5) >= threshold) {
+    parts.push(axes.bright - 0.5 > 0 ? "明るい" : "暗い");
   }
 
-  if (Math.abs(axes.heavy) >= threshold) {
-    parts.push(axes.heavy > 0 ? "重厚で" : "軽やかで");
+  if (Math.abs(axes.heavy - 0.5) >= threshold) {
+    parts.push(axes.heavy - 0.5 > 0 ? "重厚で" : "軽やかで");
   }
 
-  if (Math.abs(axes.hardness_softness) >= threshold) {
-    parts.push(axes.hardness_softness > 0 ? "硬い" : "柔らかい");
+  if (Math.abs(axes.hardness_softness - 0.5) >= threshold) {
+    parts.push(axes.hardness_softness - 0.5 > 0 ? "硬い" : "柔らかい");
   }
 
-  if (Math.abs(axes.sharp) >= threshold) {
-    parts.push(axes.sharp > 0 ? "鋭い" : "鈍い");
+  if (Math.abs(axes.sharp - 0.5) >= threshold) {
+    parts.push(axes.sharp - 0.5 > 0 ? "鋭い" : "鈍い");
   }
 
-  if (Math.abs(axes.size) >= threshold) {
-    parts.push(axes.size > 0 ? "大きい" : "小さい");
+  if (Math.abs(axes.size - 0.5) >= threshold) {
+    parts.push(axes.size - 0.5 > 0 ? "大きい" : "小さい");
   }
 
   // コメント生成
